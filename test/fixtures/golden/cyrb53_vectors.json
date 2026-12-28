@@ -1,0 +1,174 @@
+{
+  "upstreamCommit": "d452f084b4f239b42e37eb0f83b017d276fc6e92",
+  "algorithm": "cyrb53",
+  "vectors": [
+    {
+      "name": "empty-default-seed",
+      "input": "",
+      "seed": 0,
+      "expected": "wvjl67o803"
+    },
+    {
+      "name": "empty-seed-1",
+      "input": "",
+      "seed": 1,
+      "expected": "26c8wzs8fs1"
+    },
+    {
+      "name": "empty-seed-42",
+      "input": "",
+      "seed": 42,
+      "expected": "2c70dn8gzj"
+    },
+    {
+      "name": "empty-seed-deadbeef",
+      "input": "",
+      "seed": 3735928559,
+      "expected": "27pva5bjbi7"
+    },
+    {
+      "name": "single-a",
+      "input": "a",
+      "seed": 0,
+      "expected": "262p94epp1d"
+    },
+    {
+      "name": "single-zero",
+      "input": "0",
+      "seed": 0,
+      "expected": "uvqa3at41j"
+    },
+    {
+      "name": "single-nul",
+      "input": "\u0000",
+      "seed": 0,
+      "expected": "17s8v62wz8a"
+    },
+    {
+      "name": "triple-nul",
+      "input": "\u0000\u0000\u0000",
+      "seed": 0,
+      "expected": "ie1dhdkxrk"
+    },
+    {
+      "name": "embedded-nul",
+      "input": "a\u0000b",
+      "seed": 0,
+      "expected": "wmao3leoz1"
+    },
+    {
+      "name": "latin1-ff",
+      "input": "ÿ",
+      "seed": 0,
+      "expected": "1lcnqcmnn7o"
+    },
+    {
+      "name": "bmp-ffff",
+      "input": "￿",
+      "seed": 0,
+      "expected": "o2h5ycqtki"
+    },
+    {
+      "name": "private-use-e000",
+      "input": "",
+      "seed": 0,
+      "expected": "rduuyx6xcv"
+    },
+    {
+      "name": "hello",
+      "input": "hello",
+      "seed": 0,
+      "expected": "19jqrdkps12"
+    },
+    {
+      "name": "hello-seed-1337",
+      "input": "hello",
+      "seed": 1337,
+      "expected": "26cayffzzlg"
+    },
+    {
+      "name": "hello-world",
+      "input": "hello world",
+      "seed": 0,
+      "expected": "w38l36pd04"
+    },
+    {
+      "name": "emoji-surrogate-pair",
+      "input": "😀",
+      "seed": 0,
+      "expected": "1aj4jtz2pim"
+    },
+    {
+      "name": "emoji-surrogate-pair-seed-7",
+      "input": "😀",
+      "seed": 7,
+      "expected": "1gppive5f2r"
+    },
+    {
+      "name": "emoji-crlf-cjk",
+      "input": "🌙\r\n月",
+      "seed": 0,
+      "expected": "e15ugmnusr"
+    },
+    {
+      "name": "cjk-japanese",
+      "input": "日本語テスト",
+      "seed": 0,
+      "expected": "4c45dzl8og"
+    },
+    {
+      "name": "mixed-surrogates",
+      "input": "a😀b🚀c",
+      "seed": 0,
+      "expected": "7zukcjoqd"
+    },
+    {
+      "name": "mutant-key-typical",
+      "input": "lib/src/math.dart\u0000add\u0000body/0/left\u0000ArithmeticOperator\u0000-",
+      "seed": 0,
+      "expected": "rdk61n0fu2"
+    },
+    {
+      "name": "mutant-key-top-level",
+      "input": "lib/src/const.dart\u0000<top:3f2a10>\u0000init\u0000EqualityOperator\u0000<=",
+      "seed": 0,
+      "expected": "193656anhjo"
+    },
+    {
+      "name": "fingerprint-example",
+      "input": "abc123\u0000test/math_test.dart#adds numbers",
+      "seed": 0,
+      "expected": "17kdj29xhoi"
+    },
+    {
+      "name": "seed-0x12345678",
+      "input": "mutator-dart",
+      "seed": 305419896,
+      "expected": "1vhk5cllyu2"
+    },
+    {
+      "name": "seed-0x7fffffff",
+      "input": "mutator-dart",
+      "seed": 2147483647,
+      "expected": "23pxqvkv2hn"
+    },
+    {
+      "name": "seed-0xffffffff",
+      "input": "mutator-dart",
+      "seed": 4294967295,
+      "expected": "27ffk3wgoyj"
+    },
+    {
+      "name": "long-ascii-1024",
+      "input": "abcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefgh",
+      "seed": 0,
+      "expected": "1mfpyifhgl3"
+    },
+    {
+      "name": "long-unicode-256",
+      "input": "😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000😀日a\u0000",
+      "seed": 99,
+      "expected": "11v6qb7jtgx"
+    }
+  ]
+}

@@ -1,0 +1,246 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "mutator config",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "include": {
+      "description": "Globs (relative to the root) of sources to mutate.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "exclude": {
+      "description": "Globs of sources to skip.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "since": {
+      "description": "Git ref: only run mutants inside `git diff <since>`.",
+      "type": "string"
+    },
+    "includeTestChanges": {
+      "description": "With since, also select mutants covered or imported by changed tests.",
+      "type": "boolean"
+    },
+    "sharedCache": {
+      "description": "Store snapshots in the Git common directory for reuse across worktrees; separate scopes and environments.",
+      "type": "boolean"
+    },
+    "scope": {
+      "description": "Diff granularity: changed nodes, or whole enclosing functions.",
+      "enum": [
+        "node",
+        "scope"
+      ]
+    },
+    "concurrency": {
+      "description": "Parallel test-runner sessions.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "maxWorkers": {
+      "description": "Maximum active test workers across all sessions, including the dry run.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "maxHeapMb": {
+      "description": "Maximum old-gen heap size in MiB for each test worker VM (--old_gen_heap_size).",
+      "type": "integer",
+      "minimum": 1
+    },
+    "shard": {
+      "description": "CI partition of mutant keys as one-based INDEX/COUNT, e.g. 1/4. Separate snapshots and default report directories per shard.",
+      "type": "string"
+    },
+    "runner": {
+      "description": "Test runner; auto picks Dart or Flutter test runner.",
+      "enum": [
+        "dart-test",
+        "flutter-test",
+        "dart-kernel",
+        "external",
+        "vitest",
+        "jest",
+        "bun",
+        "playwright",
+        "auto"
+      ]
+    },
+    "vitestConfig": {
+      "description": "Vitest config file, relative to the root.",
+      "type": "string"
+    },
+    "jestConfig": {
+      "description": "Jest config file, relative to the root (experimental, native ESM only).",
+      "type": "string"
+    },
+    "bunConfig": {
+      "description": "bunfig.toml for Bun's test runner, relative to the root (experimental).",
+      "type": "string"
+    },
+    "playwrightConfig": {
+      "description": "Playwright config file, relative to the root; explicitly selects the slower browser mutation runner (experimental: Vite dev server required).",
+      "type": "string"
+    },
+    "playwrightSourceCoverage": {
+      "description": "Experimental Chromium-only V8 coverage in dry runs, remapped through inline source maps to original source scopes. Adds CPU and memory overhead; default false.",
+      "type": "boolean"
+    },
+    "arid": {
+      "description": "Arid (logging-only) code suppression: false runs those mutants too; callees replaces the logging call patterns.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "callees": {
+              "description": "Logging call patterns, e.g. \"metrics.*\".",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "experimentalCallgraph": {
+      "description": "Re-run only survivors connected to changed code in the static call graph.",
+      "type": "boolean"
+    },
+    "fullDryRun": {
+      "description": "Collect coverage from every test file.",
+      "type": "boolean"
+    },
+    "reporters": {
+      "description": "Reporters to run.",
+      "type": "array",
+      "items": {
+        "enum": [
+          "text",
+          "json",
+          "html",
+          "agent",
+          "simplify"
+        ]
+      }
+    },
+    "reportDir": {
+      "description": "Where json/html reports go, relative to the root.",
+      "type": "string"
+    },
+    "thresholds": {
+      "description": "Mutation score thresholds in percent.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "high": {
+          "description": "Score at or above which the result is high (default 80).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "low": {
+          "description": "Score at or above which the result is low; below is danger (default 60).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "break": {
+          "description": "Exit 2 when the score is below this (default null: never).",
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 100
+        }
+      }
+    },
+    "failOnSurvived": {
+      "description": "Exit 2 when a mutant survives.",
+      "type": "boolean"
+    },
+    "typecheck": {
+      "description": "Type-check mutants before running them.",
+      "enum": [
+        true,
+        false,
+        "auto"
+      ]
+    },
+    "typecheckTsconfig": {
+      "description": "The tsconfig mutants are type-checked with, relative to the root (default tsconfig.json).",
+      "type": "string"
+    },
+    "weakMutation": {
+      "description": "Decide covered mutants that no test reaches with a different value as Survived without running them (default true).",
+      "type": "boolean"
+    },
+    "minimalRelational": {
+      "description": "Mutate relational operators with the subsumption-minimal set (< -> <=, !=, false) and skip replacements a .length / indexOf lower bound proves equivalent (default false).",
+      "type": "boolean"
+    },
+    "skipHangs": {
+      "description": "Skip mutants that reverse a for update, empty a loop body that advances the loop, or make a forward loop step nonpositive (default false).",
+      "type": "boolean"
+    },
+    "skipSubsumed": {
+      "description": "Skip coarse mutants (statement, block, literal and body removals) that have a finer mutant inside them (default false).",
+      "type": "boolean"
+    },
+    "plugins": {
+      "description": "Plugin modules (relative paths or package names) providing custom mutators.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "excludedMutators": {
+      "description": "Mutators to skip, built-in or custom, by name.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "enabledMutators": {
+      "description": "Opt-in mutators to run (ArrayElement, ObjectProperty).",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "mutantsPerLine": {
+      "description": "Run at most this many mutants per source line, most productive mutators first (default: unlimited).",
+      "type": "integer",
+      "minimum": 1
+    },
+    "timeBudget": {
+      "description": "Seconds from the start of the run (dry run included) after which no further mutant is type-checked and no new mutant run starts; the rest stay pending (default: unlimited).",
+      "type": "number",
+      "minimum": 0
+    },
+    "critical": {
+      "description": "Globs (relative to the root) of critical sources: any undetected mutant there that is not accepted fails the run (exit 2), whatever the thresholds.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "killMatrix": {
+      "description": "Run every covering test for every mutant (no early exit) and report tests that kill nothing or whose kills another test subsumes. Slower: meant for occasional runs.",
+      "type": "boolean"
+    }
+  }
+}

@@ -1,0 +1,20 @@
+# Dart / Pub artifacts
+.dart_tool/
+.packages
+build/
+doc/api/
+*.dill
+*.dill.track.dill
+pubspec.lock
+
+# Mutator runtime cache, shadow workspaces & reports
+.mutator/
+mutation-report/
+coverage/
+
+# IDE & OS
+.idea/
+.vscode/
+.DS_Store
+*.swp
+*.swo

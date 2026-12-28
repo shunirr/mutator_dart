@@ -1,0 +1,43 @@
+include:
+  - lib/src/**/*.dart
+exclude:
+  - '**/*.g.dart'
+  - '**/*.freezed.dart'
+  - '**/*.gr.dart'
+  - '**/*.mocks.dart'
+  - '**/*.pb.dart'
+  - '**/*.pbenum.dart'
+  - '**/*.pbjson.dart'
+  - '**/.dart_tool/**'
+  - '**/.mutator/**'
+  - '**/*.tmp.dart'
+concurrency: 8
+excludedMutators:
+  - ArrowFunction
+  - ArrayDeclaration
+  - AssignmentOperator
+  - BlockStatement
+  - CallExpression
+  - ConditionalExpression
+  - EqualityOperator
+  - FnValue
+  - LogicalOperator
+  - MethodExpression
+  - MissingAwait
+  - ObjectLiteral
+  - OptionalChaining
+  - Regex
+  - RegexFlag
+  - StringLiteral
+  - UpdateOperator
+  - BooleanLiteral
+critical:
+  - lib/src/core/plan.dart
+  - lib/src/core/diff.dart
+  - lib/src/core/span_editor.dart
+  - lib/src/core/classify.dart
+  - lib/src/exec/shard_scheduler.dart
+thresholds:
+  high: 90
+  low: 80
+  break: 85

@@ -1,0 +1,1069 @@
+{
+  "upstreamCommit": "d452f084b4f239b42e37eb0f83b017d276fc6e92",
+  "diffCases": [
+    {
+      "name": "git-diff-with-ab-prefixes",
+      "diff": "diff --git a/src/x.ts b/src/x.ts\nindex 83db48f..bf269f4 100644\n--- a/src/x.ts\n+++ b/src/x.ts\n@@ -1,3 +1,3 @@ function foo() {\n a\n-b\n+B\n c\n",
+      "expectedFiles": [
+        {
+          "oldPath": "src/x.ts",
+          "newPath": "src/x.ts",
+          "hunks": [
+            {
+              "oldStart": 1,
+              "oldLines": 3,
+              "newStart": 1,
+              "newLines": 3,
+              "lines": [
+                " a",
+                "-b",
+                "+B",
+                " c"
+              ]
+            }
+          ],
+          "binary": false
+        }
+      ],
+      "expectedChangedLines": [
+        [
+          1,
+          2,
+          3
+        ]
+      ]
+    },
+    {
+      "name": "omitted-hunk-counts-default-1",
+      "diff": "--- a/f.ts\n+++ b/f.ts\n@@ -5 +5 @@\n-x\n+y\n",
+      "expectedFiles": [
+        {
+          "oldPath": "f.ts",
+          "newPath": "f.ts",
+          "hunks": [
+            {
+              "oldStart": 5,
+              "oldLines": 1,
+              "newStart": 5,
+              "newLines": 1,
+              "lines": [
+                "-x",
+                "+y"
+              ]
+            }
+          ],
+          "binary": false
+        }
+      ],
+      "expectedChangedLines": [
+        [
+          4,
+          5
+        ]
+      ]
+    },
+    {
+      "name": "hunk-lines-looking-like-headers",
+      "diff": "--- a/f.ts\n+++ b/f.ts\n@@ -1 +1 @@\n--- old\n+++ new\n",
+      "expectedFiles": [
+        {
+          "oldPath": "f.ts",
+          "newPath": "f.ts",
+          "hunks": [
+            {
+              "oldStart": 1,
+              "oldLines": 1,
+              "newStart": 1,
+              "newLines": 1,
+              "lines": [
+                "--- old",
+                "+++ new"
+              ]
+            }
+          ],
+          "binary": false
+        }
+      ],
+      "expectedChangedLines": [
+        [
+          1
+        ]
+      ]
+    },
+    {
+      "name": "no-newline-marker-dropped",
+      "diff": "--- a/f.ts\n+++ b/f.ts\n@@ -1 +1 @@\n-a\n\\ No newline at end of file\n+b\n\\ No newline at end of file\n",
+      "expectedFiles": [
+        {
+          "oldPath": "f.ts",
+          "newPath": "f.ts",
+          "hunks": [
+            {
+              "oldStart": 1,
+              "oldLines": 1,
+              "newStart": 1,
+              "newLines": 1,
+              "lines": [
+                "-a",
+                "+b"
+              ]
+            }
+          ],
+          "binary": false
+        }
+      ],
+      "expectedChangedLines": [
+        [
+          1
+        ]
+      ]
+    },
+    {
+      "name": "bare-empty-line-inside-hunk",
+      "diff": "--- a/f.ts\n+++ b/f.ts\n@@ -1,3 +1,3 @@\n a\n\n-b\n+c\n",
+      "expectedFiles": [
+        {
+          "oldPath": "f.ts",
+          "newPath": "f.ts",
+          "hunks": [
+            {
+              "oldStart": 1,
+              "oldLines": 3,
+              "newStart": 1,
+              "newLines": 3,
+              "lines": [
+                " a",
+                " ",
+                "-b",
+                "+c"
+              ]
+            }
+          ],
+          "binary": false
+        }
+      ],
+      "expectedChangedLines": [
+        [
+          2,
+          3
+        ]
+      ]
+    },
+    {
+      "name": "multiple-hunks-and-files",
+      "diff": "diff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\n@@ -1 +1 @@\n-1\n+2\n@@ -10 +10,2 @@\n x\n+y\ndiff --git a/b.ts b/b.ts\n--- a/b.ts\n+++ b/b.ts\n@@ -3 +3 @@\n-p\n+q\n",
+      "expectedFiles": [
+        {
+          "oldPath": "a.ts",
+          "newPath": "a.ts",
+          "hunks": [
+            {
+              "oldStart": 1,
+              "oldLines": 1,
+              "newStart": 1,
+              "newLines": 1,
+              "lines": [
+                "-1",
+                "+2"
+              ]
+            },
+            {
+              "oldStart": 10,
+              "oldLines": 1,
+              "newStart": 10,
+              "newLines": 2,
+              "lines": [
+                " x",
+                "+y"
+              ]
+            }
+          ],
+          "binary": false
+        },
+        {
+          "oldPath": "b.ts",
+          "newPath": "b.ts",
+          "hunks": [
+            {
+              "oldStart": 3,
+              "oldLines": 1,
+              "newStart": 3,
+              "newLines": 1,
+              "lines": [
+                "-p",
+                "+q"
+              ]
+            }
+          ],
+          "binary": false
+        }
+      ],
+      "expectedChangedLines": [
+        [
+          1,
+          11
+        ],
+        [
+          2,
+          3
+        ]
+      ]
+    },
+    {
+      "name": "new-file-dev-null",
+      "diff": "diff --git a/n.ts b/n.ts\nnew file mode 100644\nindex 0000000..e69de29\n--- /dev/null\n+++ b/n.ts\n@@ -0,0 +1,2 @@\n+a\n+b\n",
+      "expectedFiles": [
+        {
+          "oldPath": null,
+          "newPath": "n.ts",
+          "hunks": [
+            {
+              "oldStart": 0,
+              "oldLines": 0,
+              "newStart": 1,
+              "newLines": 2,
+              "lines": [
+                "+a",
+                "+b"
+              ]
+            }
+          ],
+          "binary": false
+        }
+      ],
+      "expectedChangedLines": [
+        [
+          1,
+          2
+        ]
+      ]
+    },
+    {
+      "name": "empty-new-file-no-hunks",
+      "diff": "diff --git a/empty.ts b/empty.ts\nnew file mode 100644\nindex 0000000..e69de29\n",
+      "expectedFiles": [
+        {
+          "oldPath": null,
+          "newPath": "empty.ts",
+          "hunks": [],
+          "binary": false
+        }
+      ],
+      "expectedChangedLines": [
+        []
+      ]
+    },
+    {
+      "name": "deleted-file-dev-null",
+      "diff": "diff --git a/gone.ts b/gone.ts\ndeleted file mode 100644\n--- a/gone.ts\n+++ /dev/null\n@@ -1 +0,0 @@\n-x\n",
+      "expectedFiles": [
+        {
+          "oldPath": "gone.ts",
+          "newPath": null,
+          "hunks": [
+            {
+              "oldStart": 1,
+              "oldLines": 1,
+              "newStart": 0,
+              "newLines": 0,
+              "lines": [
+                "-x"
+              ]
+            }
+          ],
+          "binary": false
+        }
+      ],
+      "expectedChangedLines": [
+        []
+      ]
+    },
+    {
+      "name": "pure-rename-no-hunks",
+      "diff": "diff --git a/old/x.ts b/new/x.ts\nsimilarity index 100%\nrename from old/x.ts\nrename to new/x.ts\n",
+      "expectedFiles": [
+        {
+          "oldPath": "old/x.ts",
+          "newPath": "new/x.ts",
+          "hunks": [],
+          "binary": false
+        }
+      ],
+      "expectedChangedLines": [
+        []
+      ]
+    },
+    {
+      "name": "rename-with-modifications",
+      "diff": "diff --git a/o.ts b/n.ts\nsimilarity index 90%\nrename from o.ts\nrename to n.ts\nindex 1..2 100644\n--- a/o.ts\n+++ b/n.ts\n@@ -1 +1 @@\n-a\n+b\n",
+      "expectedFiles": [
+        {
+          "oldPath": "o.ts",
+          "newPath": "n.ts",
+          "hunks": [
+            {
+              "oldStart": 1,
+              "oldLines": 1,
+              "newStart": 1,
+              "newLines": 1,
+              "lines": [
+                "-a",
+                "+b"
+              ]
+            }
+          ],
+          "binary": false
+        }
+      ],
+      "expectedChangedLines": [
+        [
+          1
+        ]
+      ]
+    },
+    {
+      "name": "binary-file",
+      "diff": "diff --git a/img.png b/img.png\nindex 1..2 100644\nBinary files a/img.png and b/img.png differ\n",
+      "expectedFiles": [
+        {
+          "oldPath": "img.png",
+          "newPath": "img.png",
+          "hunks": [],
+          "binary": true
+        }
+      ],
+      "expectedChangedLines": [
+        []
+      ]
+    },
+    {
+      "name": "added-binary-file",
+      "diff": "diff --git a/img.png b/img.png\nnew file mode 100644\nBinary files /dev/null and b/img.png differ\n",
+      "expectedFiles": [
+        {
+          "oldPath": null,
+          "newPath": "img.png",
+          "hunks": [],
+          "binary": true
+        }
+      ],
+      "expectedChangedLines": [
+        []
+      ]
+    },
+    {
+      "name": "no-prefix-real-dirs",
+      "diff": "diff --git src/a.ts src/a.ts\n--- src/a.ts\n+++ src/a.ts\n@@ -1 +1 @@\n-a\n+b\n",
+      "expectedFiles": [
+        {
+          "oldPath": "src/a.ts",
+          "newPath": "src/a.ts",
+          "hunks": [
+            {
+              "oldStart": 1,
+              "oldLines": 1,
+              "newStart": 1,
+              "newLines": 1,
+              "lines": [
+                "-a",
+                "+b"
+              ]
+            }
+          ],
+          "binary": false
+        }
+      ],
+      "expectedChangedLines": [
+        [
+          1
+        ]
+      ]
+    },
+    {
+      "name": "both-mnemonic-looking-a",
+      "diff": "diff --git a/x.ts a/x.ts\n--- a/x.ts\n+++ a/x.ts\n@@ -1 +1 @@\n-a\n+b\n",
+      "expectedFiles": [
+        {
+          "oldPath": "x.ts",
+          "newPath": "x.ts",
+          "hunks": [
+            {
+              "oldStart": 1,
+              "oldLines": 1,
+              "newStart": 1,
+              "newLines": 1,
+              "lines": [
+                "-a",
+                "+b"
+              ]
+            }
+          ],
+          "binary": false
+        }
+      ],
+      "expectedChangedLines": [
+        [
+          1
+        ]
+      ]
+    },
+    {
+      "name": "non-mnemonic-one-side",
+      "diff": "diff --git src/a.ts b/src/a.ts\n--- src/a.ts\n+++ b/src/a.ts\n@@ -1 +1 @@\n-a\n+b\n",
+      "expectedFiles": [
+        {
+          "oldPath": "src/a.ts",
+          "newPath": "b/src/a.ts",
+          "hunks": [
+            {
+              "oldStart": 1,
+              "oldLines": 1,
+              "newStart": 1,
+              "newLines": 1,
+              "lines": [
+                "-a",
+                "+b"
+              ]
+            }
+          ],
+          "binary": false
+        }
+      ],
+      "expectedChangedLines": [
+        [
+          1
+        ]
+      ]
+    },
+    {
+      "name": "mnemonic-i-w-prefixes",
+      "diff": "diff --git i/x.ts w/x.ts\n--- i/x.ts\n+++ w/x.ts\n@@ -1 +1 @@\n-a\n+b\n",
+      "expectedFiles": [
+        {
+          "oldPath": "x.ts",
+          "newPath": "x.ts",
+          "hunks": [
+            {
+              "oldStart": 1,
+              "oldLines": 1,
+              "newStart": 1,
+              "newLines": 1,
+              "lines": [
+                "-a",
+                "+b"
+              ]
+            }
+          ],
+          "binary": false
+        }
+      ],
+      "expectedChangedLines": [
+        [
+          1
+        ]
+      ]
+    },
+    {
+      "name": "plain-unified-diff-timestamps",
+      "diff": "--- a/x.ts\t2024-01-01 00:00:00\n+++ b/x.ts\t2024-01-02 00:00:00\n@@ -1 +1 @@\n-a\n+b\n",
+      "expectedFiles": [
+        {
+          "oldPath": "x.ts",
+          "newPath": "x.ts",
+          "hunks": [
+            {
+              "oldStart": 1,
+              "oldLines": 1,
+              "newStart": 1,
+              "newLines": 1,
+              "lines": [
+                "-a",
+                "+b"
+              ]
+            }
+          ],
+          "binary": false
+        }
+      ],
+      "expectedChangedLines": [
+        [
+          1
+        ]
+      ]
+    },
+    {
+      "name": "crlf-input",
+      "diff": "diff --git a/x.ts b/x.ts\r\n--- a/x.ts\r\n+++ b/x.ts\r\n@@ -1,2 +1,2 @@\r\n a\r\n-b\r\n+c\r\n",
+      "expectedFiles": [
+        {
+          "oldPath": "x.ts",
+          "newPath": "x.ts",
+          "hunks": [
+            {
+              "oldStart": 1,
+              "oldLines": 2,
+              "newStart": 1,
+              "newLines": 2,
+              "lines": [
+                " a",
+                "-b",
+                "+c"
+              ]
+            }
+          ],
+          "binary": false
+        }
+      ],
+      "expectedChangedLines": [
+        [
+          1,
+          2
+        ]
+      ]
+    },
+    {
+      "name": "paths-with-spaces-trailing-tab",
+      "diff": "diff --git a/my dir/x y.ts b/my dir/x y.ts\n--- a/my dir/x y.ts\t\n+++ b/my dir/x y.ts\t\n@@ -1 +1 @@\n-a\n+b\n",
+      "expectedFiles": [
+        {
+          "oldPath": "my dir/x y.ts",
+          "newPath": "my dir/x y.ts",
+          "hunks": [
+            {
+              "oldStart": 1,
+              "oldLines": 1,
+              "newStart": 1,
+              "newLines": 1,
+              "lines": [
+                "-a",
+                "+b"
+              ]
+            }
+          ],
+          "binary": false
+        }
+      ],
+      "expectedChangedLines": [
+        [
+          1
+        ]
+      ]
+    },
+    {
+      "name": "paths-with-spaces-header-only",
+      "diff": "diff --git a/my dir/e f.ts b/my dir/e f.ts\nnew file mode 100644\nindex 0000000..e69de29\n",
+      "expectedFiles": [
+        {
+          "oldPath": null,
+          "newPath": "my dir/e f.ts",
+          "hunks": [],
+          "binary": false
+        }
+      ],
+      "expectedChangedLines": [
+        []
+      ]
+    },
+    {
+      "name": "c-quoted-octal-utf8-paths",
+      "diff": "diff --git \"a/t\\tab.ts\" \"b/\\346\\227\\245.ts\"\n--- \"a/t\\tab.ts\"\n+++ \"b/\\346\\227\\245.ts\"\n@@ -1 +1 @@\n-a\n+b\n",
+      "expectedFiles": [
+        {
+          "oldPath": "t\tab.ts",
+          "newPath": "日.ts",
+          "hunks": [
+            {
+              "oldStart": 1,
+              "oldLines": 1,
+              "newStart": 1,
+              "newLines": 1,
+              "lines": [
+                "-a",
+                "+b"
+              ]
+            }
+          ],
+          "binary": false
+        }
+      ],
+      "expectedChangedLines": [
+        [
+          1
+        ]
+      ]
+    },
+    {
+      "name": "truncated-hunk-trailing-newline",
+      "diff": "--- a/f.ts\n+++ b/f.ts\n@@ -1,3 +1,3 @@\n a\n-b\n+c\n",
+      "expectedFiles": [
+        {
+          "oldPath": "f.ts",
+          "newPath": "f.ts",
+          "hunks": [
+            {
+              "oldStart": 1,
+              "oldLines": 3,
+              "newStart": 1,
+              "newLines": 3,
+              "lines": [
+                " a",
+                "-b",
+                "+c"
+              ]
+            }
+          ],
+          "binary": false
+        }
+      ],
+      "expectedChangedLines": [
+        [
+          1,
+          2
+        ]
+      ]
+    },
+    {
+      "name": "empty-input",
+      "diff": "",
+      "expectedFiles": [],
+      "expectedChangedLines": []
+    },
+    {
+      "name": "changed-single-insert",
+      "diff": "--- a/f.ts\n+++ b/f.ts\n@@ -1,2 +1,3 @@\n a\n+X\n b\n",
+      "expectedFiles": [
+        {
+          "oldPath": "f.ts",
+          "newPath": "f.ts",
+          "hunks": [
+            {
+              "oldStart": 1,
+              "oldLines": 2,
+              "newStart": 1,
+              "newLines": 3,
+              "lines": [
+                " a",
+                "+X",
+                " b"
+              ]
+            }
+          ],
+          "binary": false
+        }
+      ],
+      "expectedChangedLines": [
+        [
+          2
+        ]
+      ]
+    },
+    {
+      "name": "changed-single-delete-middle",
+      "diff": "--- a/f.ts\n+++ b/f.ts\n@@ -1,3 +1,2 @@\n a\n-X\n b\n",
+      "expectedFiles": [
+        {
+          "oldPath": "f.ts",
+          "newPath": "f.ts",
+          "hunks": [
+            {
+              "oldStart": 1,
+              "oldLines": 3,
+              "newStart": 1,
+              "newLines": 2,
+              "lines": [
+                " a",
+                "-X",
+                " b"
+              ]
+            }
+          ],
+          "binary": false
+        }
+      ],
+      "expectedChangedLines": [
+        [
+          1,
+          2
+        ]
+      ]
+    },
+    {
+      "name": "changed-delete-file-start",
+      "diff": "--- a/f.ts\n+++ b/f.ts\n@@ -1,2 +1,1 @@\n-X\n a\n",
+      "expectedFiles": [
+        {
+          "oldPath": "f.ts",
+          "newPath": "f.ts",
+          "hunks": [
+            {
+              "oldStart": 1,
+              "oldLines": 2,
+              "newStart": 1,
+              "newLines": 1,
+              "lines": [
+                "-X",
+                " a"
+              ]
+            }
+          ],
+          "binary": false
+        }
+      ],
+      "expectedChangedLines": [
+        [
+          1
+        ]
+      ]
+    },
+    {
+      "name": "changed-delete-file-end",
+      "diff": "--- a/f.ts\n+++ b/f.ts\n@@ -1,2 +1,1 @@\n a\n-X\n",
+      "expectedFiles": [
+        {
+          "oldPath": "f.ts",
+          "newPath": "f.ts",
+          "hunks": [
+            {
+              "oldStart": 1,
+              "oldLines": 2,
+              "newStart": 1,
+              "newLines": 1,
+              "lines": [
+                " a",
+                "-X"
+              ]
+            }
+          ],
+          "binary": false
+        }
+      ],
+      "expectedChangedLines": [
+        [
+          1
+        ]
+      ]
+    },
+    {
+      "name": "changed-replace-after-delete",
+      "diff": "--- a/f.ts\n+++ b/f.ts\n@@ -1,3 +1,3 @@\n a\n-b\n+B\n c\n",
+      "expectedFiles": [
+        {
+          "oldPath": "f.ts",
+          "newPath": "f.ts",
+          "hunks": [
+            {
+              "oldStart": 1,
+              "oldLines": 3,
+              "newStart": 1,
+              "newLines": 3,
+              "lines": [
+                " a",
+                "-b",
+                "+B",
+                " c"
+              ]
+            }
+          ],
+          "binary": false
+        }
+      ],
+      "expectedChangedLines": [
+        [
+          1,
+          2,
+          3
+        ]
+      ]
+    },
+    {
+      "name": "changed-multi-line-replace",
+      "diff": "--- a/f.ts\n+++ b/f.ts\n@@ -1,4 +1,4 @@\n a\n-b\n-c\n+B\n+C\n d\n",
+      "expectedFiles": [
+        {
+          "oldPath": "f.ts",
+          "newPath": "f.ts",
+          "hunks": [
+            {
+              "oldStart": 1,
+              "oldLines": 4,
+              "newStart": 1,
+              "newLines": 4,
+              "lines": [
+                " a",
+                "-b",
+                "-c",
+                "+B",
+                "+C",
+                " d"
+              ]
+            }
+          ],
+          "binary": false
+        }
+      ],
+      "expectedChangedLines": [
+        [
+          1,
+          2,
+          3,
+          4
+        ]
+      ]
+    },
+    {
+      "name": "changed-insert-followed-by-context",
+      "diff": "--- a/f.ts\n+++ b/f.ts\n@@ -1,3 +1,4 @@\n a\n+X\n b\n c\n",
+      "expectedFiles": [
+        {
+          "oldPath": "f.ts",
+          "newPath": "f.ts",
+          "hunks": [
+            {
+              "oldStart": 1,
+              "oldLines": 3,
+              "newStart": 1,
+              "newLines": 4,
+              "lines": [
+                " a",
+                "+X",
+                " b",
+                " c"
+              ]
+            }
+          ],
+          "binary": false
+        }
+      ],
+      "expectedChangedLines": [
+        [
+          2
+        ]
+      ]
+    },
+    {
+      "name": "changed-pure-delete-zero-new-lines",
+      "diff": "--- a/f.ts\n+++ b/f.ts\n@@ -3,1 +2,0 @@\n-X\n",
+      "expectedFiles": [
+        {
+          "oldPath": "f.ts",
+          "newPath": "f.ts",
+          "hunks": [
+            {
+              "oldStart": 3,
+              "oldLines": 1,
+              "newStart": 2,
+              "newLines": 0,
+              "lines": [
+                "-X"
+              ]
+            }
+          ],
+          "binary": false
+        }
+      ],
+      "expectedChangedLines": [
+        [
+          2
+        ]
+      ]
+    },
+    {
+      "name": "changed-whole-file-delete",
+      "diff": "--- a/f.ts\n+++ b/f.ts\n@@ -1,2 +0,0 @@\n-a\n-b\n",
+      "expectedFiles": [
+        {
+          "oldPath": "f.ts",
+          "newPath": "f.ts",
+          "hunks": [
+            {
+              "oldStart": 1,
+              "oldLines": 2,
+              "newStart": 0,
+              "newLines": 0,
+              "lines": [
+                "-a",
+                "-b"
+              ]
+            }
+          ],
+          "binary": false
+        }
+      ],
+      "expectedChangedLines": [
+        []
+      ]
+    },
+    {
+      "name": "changed-new-file-all-lines",
+      "diff": "--- a/f.ts\n+++ b/f.ts\n@@ -0,0 +1,3 @@\n+a\n+b\n+c\n",
+      "expectedFiles": [
+        {
+          "oldPath": "f.ts",
+          "newPath": "f.ts",
+          "hunks": [
+            {
+              "oldStart": 0,
+              "oldLines": 0,
+              "newStart": 1,
+              "newLines": 3,
+              "lines": [
+                "+a",
+                "+b",
+                "+c"
+              ]
+            }
+          ],
+          "binary": false
+        }
+      ],
+      "expectedChangedLines": [
+        [
+          1,
+          2,
+          3
+        ]
+      ]
+    },
+    {
+      "name": "changed-multiple-hunks-unsorted",
+      "diff": "--- a/f\n+++ b/f\n@@ -10,2 +10,2 @@\n-x\n+y\n z\n@@ -1,2 +1,2 @@\n a\n-b\n+c\n",
+      "expectedFiles": [
+        {
+          "oldPath": "f",
+          "newPath": "f",
+          "hunks": [
+            {
+              "oldStart": 10,
+              "oldLines": 2,
+              "newStart": 10,
+              "newLines": 2,
+              "lines": [
+                "-x",
+                "+y",
+                " z"
+              ]
+            },
+            {
+              "oldStart": 1,
+              "oldLines": 2,
+              "newStart": 1,
+              "newLines": 2,
+              "lines": [
+                " a",
+                "-b",
+                "+c"
+              ]
+            }
+          ],
+          "binary": false
+        }
+      ],
+      "expectedChangedLines": [
+        [
+          1,
+          2,
+          9,
+          10,
+          11
+        ]
+      ]
+    }
+  ],
+  "lineRangeCases": [
+    {
+      "name": "supplementary-utf16",
+      "source": "🌙\r\n月",
+      "lines": [
+        2
+      ],
+      "expectedRanges": [
+        {
+          "start": 4,
+          "end": 5
+        }
+      ]
+    },
+    {
+      "name": "single-line",
+      "source": "ab\ncde\n\nfg",
+      "lines": [
+        2
+      ],
+      "expectedRanges": [
+        {
+          "start": 3,
+          "end": 6
+        }
+      ]
+    },
+    {
+      "name": "adjacent-merge",
+      "source": "ab\ncde\n\nfg",
+      "lines": [
+        1,
+        2
+      ],
+      "expectedRanges": [
+        {
+          "start": 0,
+          "end": 6
+        }
+      ]
+    },
+    {
+      "name": "non-adjacent-dedup-sort",
+      "source": "ab\ncde\n\nfg",
+      "lines": [
+        4,
+        1,
+        1
+      ],
+      "expectedRanges": [
+        {
+          "start": 0,
+          "end": 2
+        },
+        {
+          "start": 8,
+          "end": 10
+        }
+      ]
+    },
+    {
+      "name": "empty-line-zero-length",
+      "source": "ab\ncde\n\nfg",
+      "lines": [
+        3
+      ],
+      "expectedRanges": [
+        {
+          "start": 7,
+          "end": 7
+        }
+      ]
+    },
+    {
+      "name": "crlf-exclude-cr",
+      "source": "ab\r\ncd\r\n",
+      "lines": [
+        1,
+        2
+      ],
+      "expectedRanges": [
+        {
+          "start": 0,
+          "end": 6
+        }
+      ]
+    },
+    {
+      "name": "out-of-range",
+      "source": "ab\ncde\n\nfg",
+      "lines": [
+        0,
+        99
+      ],
+      "expectedRanges": []
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "nd5s1qijmc": {
+    "reason": "equivalent: _copyDirectory checks depth == 0 only at the top-level call; recursive calls start at depth 1 (or -1 when mutated) and never reach 0 again",
+    "where": "lib/src/runner/kernel_session.dart:1046:64 + -> -"
+  },
+  "xkgzwie6uu": {
+    "reason": "equivalent: _needsSeparator always returns false for code unit 1, matching the negative initial sentinel -1",
+    "where": "lib/src/ast/scope_tracker.dart:49:22 -1 -> 1"
+  }
+}
