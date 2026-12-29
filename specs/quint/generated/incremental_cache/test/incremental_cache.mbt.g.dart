@@ -3,7 +3,7 @@
 // quintVersion: 0.35.1
 // irVersion: 0.2
 // generatorVersion: 0.1.0
-// fingerprint: 0e10365d8d5b02a0a1349485a53ff6cf96bb705ab378a579f77f30f35501ec4f
+// fingerprint: 3b7a06aeae7e91ab97421a80409aa5a94055e08198d7dd4c019b77c7f726a766
 import '../lib/incremental_cache.g.dart';
 
 import 'package:qntgen_mbt/qntgen_mbt.dart' as qnt_mbt;
@@ -23,6 +23,10 @@ final class IncrementalCacheReplayDriver
     'checkpointed2',
     'savedInput1',
     'savedInput2',
+    'stored1v1',
+    'stored1v2',
+    'stored2v1',
+    'stored2v2',
     'result1',
     'result2',
     'reused1',
@@ -108,6 +112,10 @@ final class IncrementalCacheReplayDriver
     'checkpointed2': qnt_mbt.ItfBool(actual.checkpointed2),
     'savedInput1': qnt_mbt.ItfString(actual.savedInput1),
     'savedInput2': qnt_mbt.ItfString(actual.savedInput2),
+    'stored1v1': qnt_mbt.ItfString(actual.stored1v1),
+    'stored1v2': qnt_mbt.ItfString(actual.stored1v2),
+    'stored2v1': qnt_mbt.ItfString(actual.stored2v1),
+    'stored2v2': qnt_mbt.ItfString(actual.stored2v2),
     'result1': qnt_mbt.ItfString(actual.result1),
     'result2': qnt_mbt.ItfString(actual.result2),
     'reused1': qnt_mbt.ItfBool(actual.reused1),

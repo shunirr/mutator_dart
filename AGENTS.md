@@ -127,7 +127,8 @@ CI (`ubuntu-latest`, 2 vCPU, Dart 3.14.5) runs:
 - `bash tool/run_quint.sh` (Quint simulation and observations, Apalache
   invariant checks through 30 steps for the run clock/cache models and 10 for
   the scheduler, qntgen IR/Dart regeneration diff, and official Quint MBT trace
-  replay)
+  replay against generated models and production adapters for RunClock,
+  checkpoint/snapshot persistence, and `runSharded`)
 - self-hosting mutation gate (`dart run bin/mutator.dart --since origin/main
   --fail-on-survived --max-workers 4`) when the diff against `origin/main` is
   non-empty. The workflow skips the gate for no-op pushes.
@@ -148,6 +149,10 @@ Formal-model notes:
   CI's Apalache checks are bounded to 30 steps for the run clock/cache models
   and 10 for the scheduler; `quint run` is randomized simulation, and
   `--observation` searches for a witness rather than proving liveness.
+- Production MBT adapters live in `test/formal/production_mbt_test.dart` and
+  are invoked by `tool/run_quint.sh` with official ITF traces. Keep scheduler
+  adapter trace concurrency aligned with the Quint model; broader worker
+  behavior belongs in `test/exec/shard_scheduler_test.dart`.
 
 Test-writing notes:
 

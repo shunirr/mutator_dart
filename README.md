@@ -19,7 +19,7 @@ Because results are cached by **position-independent function scope hash**, **te
 - **Static analysis & equivalence proving**: Uses `package:analyzer` to detect `CompileError` mutants before running tests (`--typecheck`) and proves sound null-safety equivalences (such as `?.` on non-nullable receivers).
 - **Weak mutation & smart skip rules**: Short-circuits covered mutants that no test reaches with a differing value (`notInfected`), suppresses logging-only *arid* code (`--no-arid` to disable), and optionally skips likely loop hangs (`--skip-hangs`), coarse subsumed mutants (`--skip-subsumed`), or uses minimal relational operators (`--minimal-relational`).
 - **Rich reporters & CI gates**: `text`, `json` (`mutation-testing-elements` schema v2), `html`, `agent` (compact JSON on stdout for coding agents), `simplify`, GitHub Actions annotations, quality gates (`--threshold-break`, `--fail-on-survived`, `--critical`), CI sharding (`--shard`), and kill-matrix analysis (`--kill-matrix`).
-- **Crash-safe checkpoints & formal verification**: SQLite checkpointing (`.resume.sqlite`) lets interrupted runs resume without redoing finished mutants, backed by executable Quint specifications (`specs/quint/`) with qntgen-generated Dart models and official-Quint MBT conformance traces.
+- **Crash-safe checkpoints & formal verification**: SQLite checkpointing (`.resume.sqlite`) lets interrupted runs resume without redoing finished mutants, backed by executable Quint specifications (`specs/quint/`), qntgen-generated Dart models, and official Quint MBT traces replayed against both generated models and production adapters.
 
 ---
 

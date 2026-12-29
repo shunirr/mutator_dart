@@ -169,12 +169,22 @@ module sharded_scheduler {
     val allowed = if (job == "j1")
       (phase1 == "ready" or phase1 == "running") and
         nextShard1 < 2 and countBits(started1) == nextShard1 and
+        shardIndex == nextShard1 and
+        countBits(inFlight1) == 0 and
+        (phase1 != "checking" or
+          countBits(inFlight1) + countBits(inFlight2) < 1) and
         bitAt(started1, shardIndex) == 0 and
         countBits(inFlight1) + countBits(inFlight2) < 2 and
         not(deadline)
       else
       (phase2 == "ready" or phase2 == "running") and
         nextShard2 < 2 and countBits(started2) == nextShard2 and
+        shardIndex == nextShard2 and
+        countBits(inFlight2) == 0 and
+        not((phase1 == "ready" or phase1 == "running") and
+          nextShard1 < 2 and not(settled1)) and
+        (phase1 != "checking" or
+          countBits(inFlight1) + countBits(inFlight2) < 1) and
         bitAt(started2, shardIndex) == 0 and
         countBits(inFlight1) + countBits(inFlight2) < 2 and
         not(deadline)

@@ -5,7 +5,7 @@
 # - Lowers Quint specs to Portable Model IR and verifies committed generated
 #   Dart models and MBT harnesses are up to date.
 # - Generates official Quint MBT ITF traces and replays them against the
-#   generated Dart state machines via qntgen_mbt.
+#   generated Dart state machines and production implementation adapters.
 #
 # Usage: bash tool/run_quint.sh [--update]
 #   --update  regenerate specs/quint/generated/ from the specs before testing.
@@ -214,7 +214,9 @@ for model in "${MODELS[@]}"; do
   GENERATED_TESTS+=("$GEN_DIR/$model/test/${model}_mbt_test.dart")
 done
 
-echo "==> Replay official Quint traces against generated Dart models"
+GENERATED_TESTS+=("$ROOT_DIR/test/formal/production_mbt_test.dart")
+
+echo "==> Replay official Quint traces against generated models and production code"
 env_args=()
 for i in "${!MODELS[@]}"; do
   model="${MODELS[i]}"
