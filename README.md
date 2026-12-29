@@ -263,6 +263,18 @@ Run the self-hosting mutation gate (as configured in [mutator.yaml](mutator.yaml
 dart run bin/mutator.dart --since origin/main --fail-on-survived
 ```
 
+## Releasing
+
+1. Add a `## <version>` entry with release notes to [CHANGELOG.md](CHANGELOG.md).
+2. Preview the release and run it:
+
+```sh
+dart run tool/release.dart 0.1.1 --dry-run
+dart run tool/release.dart 0.1.1
+```
+
+The release script verifies a clean, synchronized `main`, an unused version/tag, and that the version is not already on pub.dev. It updates `pubspec.yaml` and `lib/src/report/mte_report.dart`, runs format/analyze/docs/tests, commits `chore(release): <version>`, runs `dart pub publish --force`, then creates an annotated `<version>` tag and pushes the commit and tag atomically. Use `--yes`, `--skip-tests`, `--skip-publish`, or `--no-push` when needed.
+
 ---
 
 ## Acknowledgments

@@ -147,6 +147,15 @@ ReportEntry entry(
 );
 
 void main() {
+  test('mutatorVersion matches pubspec.yaml version', () {
+    final pubspec = File('pubspec.yaml').readAsStringSync();
+    final match = RegExp(
+      r'^version:\s*(\S+)\s*$',
+      multiLine: true,
+    ).firstMatch(pubspec);
+    expect(match?.group(1), mutatorVersion);
+  });
+
   late Directory temp;
   late String root;
   late String source;
@@ -305,7 +314,7 @@ void main() {
       expect(json['projectRoot'], equals(root));
       expect(
         json['framework'],
-        equals(<String, Object?>{'name': 'mutator', 'version': '0.1.0'}),
+        equals(<String, Object?>{'name': 'mutator', 'version': mutatorVersion}),
       );
       expect(json['comparison'], equals('unavailable'));
       expect(json['findings'], isA<List<Object?>>());
