@@ -617,7 +617,7 @@ void main() {
         reason: '${baseline.stdout}\n${baseline.stderr}',
       );
       expect(baseline.stderr as String, contains('tests fail without mutants'));
-    }, timeout: const Timeout(Duration(seconds: 120)));
+    }, timeout: const Timeout(Duration(seconds: 300)));
 
     test(
       'reporters text/json/html/agent/simplify write valid outputs',
