@@ -115,7 +115,8 @@ Options:
   --skip-publish   Commit/tag/push without publishing to pub.dev.
   --no-push        Do not push the release commit or tag.
   --remote <name>  Git remote to push to (default: origin).
-  --branch <name>  Release branch (default: main).
+  --branch <name>  Release branch (default: main); must be checked out and
+                   synchronized with origin/<name> before running.
   -h, --help       Show this help.''');
 }
 
@@ -364,7 +365,11 @@ Future<void> _release(
       throw ReleaseError('git tag failed:\n${_combined(tag)}');
     }
     if (noPush) {
-      stdout.writeln('Skipped push (--no-push); tag $version created locally.');
+      stdout.writeln(
+        'Skipped push (--no-push); tag $version created locally. '
+        'If releasing through a PR, delete and recreate this tag on the '
+        'merged commit before publishing.',
+      );
     } else {
       final push = await _git([
         'push',

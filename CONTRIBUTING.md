@@ -109,7 +109,25 @@ and pushes it atomically.
 
 Because the script pushes the release commit and tag directly to `main`, on a
 protected `main` it requires a maintainer with bypass permission. If direct
-pushes are not allowed, prepare the release commit on a branch with
-`--skip-publish --no-push`, merge it through a PR on GitHub, then tag the
-merged commit and run `dart pub publish --force` manually. See [AGENTS.md](AGENTS.md)
-for details.
+pushes are not allowed, use a release branch and PR (remember to push the
+branch before running the script, and to move the local preparation tag to the
+merged commit afterwards):
+
+```sh
+git fetch origin
+git worktree add ../mutator-dart-release-0.1.2 -b release/0.1.2 origin/main
+cd ../mutator-dart-release-0.1.2
+git push -u origin release/0.1.2
+dart run tool/release.dart 0.1.2 --skip-publish --no-push --branch release/0.1.2
+git push origin release/0.1.2
+gh pr create --base main --head release/0.1.2 --fill
+# Merge the PR on GitHub, then:
+git switch main
+git pull --ff-only origin main
+git tag -d 0.1.2
+git tag -a 0.1.2 -m "Release 0.1.2"
+git push origin 0.1.2
+dart pub publish --force
+```
+
+See [AGENTS.md](AGENTS.md) for details.

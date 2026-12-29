@@ -182,11 +182,30 @@ Options: `--yes`, `--skip-tests`, `--skip-publish`, `--no-push`, `--remote`,
 
 **Branch protection caveat:** step 7 pushes the release commit and tag directly
 to `main`. On a protected `main`, run the release script only if you have
-permission to bypass the protection for release pushes. Otherwise, prepare the
-release commit on a release branch (`--skip-publish --no-push`), open a PR and
-merge it on GitHub, then create the annotated tag on the merged commit and run
-`dart pub publish --force` manually (publish exactly once). Never disable branch
-protection to force a release.
+permission to bypass the protection for release pushes. Otherwise, release
+through a pull request:
 
-Published versions on pub.dev are immutable: never reuse a version number or
-move/retag a published release tag.
+```sh
+git fetch origin
+git worktree add ../mutator-dart-release-0.1.2 -b release/0.1.2 origin/main
+cd ../mutator-dart-release-0.1.2
+
+# The script requires the current branch to match --branch and to be synced
+# with origin/<branch>, so push the empty branch first.
+git push -u origin release/0.1.2
+dart run tool/release.dart 0.1.2 --skip-publish --no-push --branch release/0.1.2
+git push origin release/0.1.2
+gh pr create --base main --head release/0.1.2 --fill
+
+# After merging the PR on GitHub, tag the merged commit and publish manually:
+git switch main
+git pull --ff-only origin main
+git tag -d 0.1.2   # remove the local preparation tag; it points at the pre-merge commit
+git tag -a 0.1.2 -m "Release 0.1.2"
+git push origin 0.1.2
+dart pub publish --force
+```
+
+Never disable branch protection to force a release. Published versions on
+pub.dev are immutable: never reuse a version number or move/retag a published
+release tag.
