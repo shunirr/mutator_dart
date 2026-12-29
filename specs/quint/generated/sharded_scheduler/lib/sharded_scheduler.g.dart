@@ -3,7 +3,7 @@
 // quintVersion: 0.35.1
 // irVersion: 0.2
 // generatorVersion: 0.1.0
-// fingerprint: 74c96370a533897520172a7426b7ac870bdffe924ce2ef1af70f390536bc922f
+// fingerprint: 41b8dbf94c35f599223a465eadb5a525eaff8203b0ae0cb7a1718e1b0cf2c287
 // ignore_for_file: dead_code, no_leading_underscores_for_local_identifiers
 
 BigInt _qntgenDiv(BigInt left, BigInt right) {
@@ -420,21 +420,44 @@ final class ShardedSchedulerMachine {
       case StartShard(job: final _p0, shardIndex: final _p1):
         if (!((() {
           final _l0 = ((_p0 == "j1")
-              ? (((((((state.phase1 == "ready") ||
-                                        (state.phase1 == "running")) &&
-                                    (state.nextShard1 < BigInt.parse('2'))) &&
-                                (countBits(state.started1) ==
-                                    state.nextShard1)) &&
+              ? ((((((((((state.phase1 == "ready") ||
+                                                    (state.phase1 ==
+                                                        "running")) &&
+                                                (state.nextShard1 <
+                                                    BigInt.parse('2'))) &&
+                                            (countBits(state.started1) ==
+                                                state.nextShard1)) &&
+                                        (_p1 == state.nextShard1)) &&
+                                    (countBits(state.inFlight1) ==
+                                        BigInt.zero)) &&
+                                ((state.phase1 != "checking") ||
+                                    ((countBits(state.inFlight1) +
+                                            countBits(state.inFlight2)) <
+                                        BigInt.one))) &&
                             (bitAt(state.started1, _p1) == BigInt.zero)) &&
                         ((countBits(state.inFlight1) +
                                 countBits(state.inFlight2)) <
                             BigInt.parse('2'))) &&
                     !(state.deadline))
-              : (((((((state.phase2 == "ready") ||
-                                        (state.phase2 == "running")) &&
-                                    (state.nextShard2 < BigInt.parse('2'))) &&
-                                (countBits(state.started2) ==
-                                    state.nextShard2)) &&
+              : (((((((((((state.phase2 == "ready") ||
+                                                        (state.phase2 ==
+                                                            "running")) &&
+                                                    (state.nextShard2 <
+                                                        BigInt.parse('2'))) &&
+                                                (countBits(state.started2) ==
+                                                    state.nextShard2)) &&
+                                            (_p1 == state.nextShard2)) &&
+                                        (countBits(state.inFlight2) ==
+                                            BigInt.zero)) &&
+                                    !(((((state.phase1 == "ready") ||
+                                                (state.phase1 == "running")) &&
+                                            (state.nextShard1 <
+                                                BigInt.parse('2'))) &&
+                                        !(state.settled1)))) &&
+                                ((state.phase1 != "checking") ||
+                                    ((countBits(state.inFlight1) +
+                                            countBits(state.inFlight2)) <
+                                        BigInt.one))) &&
                             (bitAt(state.started2, _p1) == BigInt.zero)) &&
                         ((countBits(state.inFlight1) +
                                 countBits(state.inFlight2)) <
@@ -448,23 +471,49 @@ final class ShardedSchedulerMachine {
           ShardedSchedulerState(
             allShards: (() {
               final _ = ((_p0 == "j1")
-                  ? (((((((state.phase1 == "ready") ||
-                                            (state.phase1 == "running")) &&
-                                        (state.nextShard1 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started1) ==
-                                        state.nextShard1)) &&
+                  ? ((((((((((state.phase1 == "ready") ||
+                                                        (state.phase1 ==
+                                                            "running")) &&
+                                                    (state.nextShard1 <
+                                                        BigInt.parse('2'))) &&
+                                                (countBits(state.started1) ==
+                                                    state.nextShard1)) &&
+                                            (_p1 == state.nextShard1)) &&
+                                        (countBits(state.inFlight1) ==
+                                            BigInt.zero)) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started1, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
                                 BigInt.parse('2'))) &&
                         !(state.deadline))
-                  : (((((((state.phase2 == "ready") ||
-                                            (state.phase2 == "running")) &&
-                                        (state.nextShard2 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started2) ==
-                                        state.nextShard2)) &&
+                  : (((((((((((state.phase2 == "ready") ||
+                                                            (state.phase2 ==
+                                                                "running")) &&
+                                                        (state.nextShard2 <
+                                                            BigInt.parse(
+                                                              '2',
+                                                            ))) &&
+                                                    (countBits(
+                                                          state.started2,
+                                                        ) ==
+                                                        state.nextShard2)) &&
+                                                (_p1 == state.nextShard2)) &&
+                                            (countBits(state.inFlight2) ==
+                                                BigInt.zero)) &&
+                                        !(((((state.phase1 == "ready") ||
+                                                    (state.phase1 ==
+                                                        "running")) &&
+                                                (state.nextShard1 <
+                                                    BigInt.parse('2'))) &&
+                                            !(state.settled1)))) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started2, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
@@ -474,23 +523,49 @@ final class ShardedSchedulerMachine {
             })(),
             phase1: (() {
               final _ = ((_p0 == "j1")
-                  ? (((((((state.phase1 == "ready") ||
-                                            (state.phase1 == "running")) &&
-                                        (state.nextShard1 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started1) ==
-                                        state.nextShard1)) &&
+                  ? ((((((((((state.phase1 == "ready") ||
+                                                        (state.phase1 ==
+                                                            "running")) &&
+                                                    (state.nextShard1 <
+                                                        BigInt.parse('2'))) &&
+                                                (countBits(state.started1) ==
+                                                    state.nextShard1)) &&
+                                            (_p1 == state.nextShard1)) &&
+                                        (countBits(state.inFlight1) ==
+                                            BigInt.zero)) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started1, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
                                 BigInt.parse('2'))) &&
                         !(state.deadline))
-                  : (((((((state.phase2 == "ready") ||
-                                            (state.phase2 == "running")) &&
-                                        (state.nextShard2 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started2) ==
-                                        state.nextShard2)) &&
+                  : (((((((((((state.phase2 == "ready") ||
+                                                            (state.phase2 ==
+                                                                "running")) &&
+                                                        (state.nextShard2 <
+                                                            BigInt.parse(
+                                                              '2',
+                                                            ))) &&
+                                                    (countBits(
+                                                          state.started2,
+                                                        ) ==
+                                                        state.nextShard2)) &&
+                                                (_p1 == state.nextShard2)) &&
+                                            (countBits(state.inFlight2) ==
+                                                BigInt.zero)) &&
+                                        !(((((state.phase1 == "ready") ||
+                                                    (state.phase1 ==
+                                                        "running")) &&
+                                                (state.nextShard1 <
+                                                    BigInt.parse('2'))) &&
+                                            !(state.settled1)))) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started2, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
@@ -500,23 +575,49 @@ final class ShardedSchedulerMachine {
             })(),
             phase2: (() {
               final _ = ((_p0 == "j1")
-                  ? (((((((state.phase1 == "ready") ||
-                                            (state.phase1 == "running")) &&
-                                        (state.nextShard1 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started1) ==
-                                        state.nextShard1)) &&
+                  ? ((((((((((state.phase1 == "ready") ||
+                                                        (state.phase1 ==
+                                                            "running")) &&
+                                                    (state.nextShard1 <
+                                                        BigInt.parse('2'))) &&
+                                                (countBits(state.started1) ==
+                                                    state.nextShard1)) &&
+                                            (_p1 == state.nextShard1)) &&
+                                        (countBits(state.inFlight1) ==
+                                            BigInt.zero)) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started1, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
                                 BigInt.parse('2'))) &&
                         !(state.deadline))
-                  : (((((((state.phase2 == "ready") ||
-                                            (state.phase2 == "running")) &&
-                                        (state.nextShard2 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started2) ==
-                                        state.nextShard2)) &&
+                  : (((((((((((state.phase2 == "ready") ||
+                                                            (state.phase2 ==
+                                                                "running")) &&
+                                                        (state.nextShard2 <
+                                                            BigInt.parse(
+                                                              '2',
+                                                            ))) &&
+                                                    (countBits(
+                                                          state.started2,
+                                                        ) ==
+                                                        state.nextShard2)) &&
+                                                (_p1 == state.nextShard2)) &&
+                                            (countBits(state.inFlight2) ==
+                                                BigInt.zero)) &&
+                                        !(((((state.phase1 == "ready") ||
+                                                    (state.phase1 ==
+                                                        "running")) &&
+                                                (state.nextShard1 <
+                                                    BigInt.parse('2'))) &&
+                                            !(state.settled1)))) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started2, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
@@ -526,23 +627,49 @@ final class ShardedSchedulerMachine {
             })(),
             nextShard1: (() {
               final _ = ((_p0 == "j1")
-                  ? (((((((state.phase1 == "ready") ||
-                                            (state.phase1 == "running")) &&
-                                        (state.nextShard1 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started1) ==
-                                        state.nextShard1)) &&
+                  ? ((((((((((state.phase1 == "ready") ||
+                                                        (state.phase1 ==
+                                                            "running")) &&
+                                                    (state.nextShard1 <
+                                                        BigInt.parse('2'))) &&
+                                                (countBits(state.started1) ==
+                                                    state.nextShard1)) &&
+                                            (_p1 == state.nextShard1)) &&
+                                        (countBits(state.inFlight1) ==
+                                            BigInt.zero)) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started1, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
                                 BigInt.parse('2'))) &&
                         !(state.deadline))
-                  : (((((((state.phase2 == "ready") ||
-                                            (state.phase2 == "running")) &&
-                                        (state.nextShard2 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started2) ==
-                                        state.nextShard2)) &&
+                  : (((((((((((state.phase2 == "ready") ||
+                                                            (state.phase2 ==
+                                                                "running")) &&
+                                                        (state.nextShard2 <
+                                                            BigInt.parse(
+                                                              '2',
+                                                            ))) &&
+                                                    (countBits(
+                                                          state.started2,
+                                                        ) ==
+                                                        state.nextShard2)) &&
+                                                (_p1 == state.nextShard2)) &&
+                                            (countBits(state.inFlight2) ==
+                                                BigInt.zero)) &&
+                                        !(((((state.phase1 == "ready") ||
+                                                    (state.phase1 ==
+                                                        "running")) &&
+                                                (state.nextShard1 <
+                                                    BigInt.parse('2'))) &&
+                                            !(state.settled1)))) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started2, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
@@ -554,23 +681,49 @@ final class ShardedSchedulerMachine {
             })(),
             nextShard2: (() {
               final _ = ((_p0 == "j1")
-                  ? (((((((state.phase1 == "ready") ||
-                                            (state.phase1 == "running")) &&
-                                        (state.nextShard1 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started1) ==
-                                        state.nextShard1)) &&
+                  ? ((((((((((state.phase1 == "ready") ||
+                                                        (state.phase1 ==
+                                                            "running")) &&
+                                                    (state.nextShard1 <
+                                                        BigInt.parse('2'))) &&
+                                                (countBits(state.started1) ==
+                                                    state.nextShard1)) &&
+                                            (_p1 == state.nextShard1)) &&
+                                        (countBits(state.inFlight1) ==
+                                            BigInt.zero)) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started1, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
                                 BigInt.parse('2'))) &&
                         !(state.deadline))
-                  : (((((((state.phase2 == "ready") ||
-                                            (state.phase2 == "running")) &&
-                                        (state.nextShard2 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started2) ==
-                                        state.nextShard2)) &&
+                  : (((((((((((state.phase2 == "ready") ||
+                                                            (state.phase2 ==
+                                                                "running")) &&
+                                                        (state.nextShard2 <
+                                                            BigInt.parse(
+                                                              '2',
+                                                            ))) &&
+                                                    (countBits(
+                                                          state.started2,
+                                                        ) ==
+                                                        state.nextShard2)) &&
+                                                (_p1 == state.nextShard2)) &&
+                                            (countBits(state.inFlight2) ==
+                                                BigInt.zero)) &&
+                                        !(((((state.phase1 == "ready") ||
+                                                    (state.phase1 ==
+                                                        "running")) &&
+                                                (state.nextShard1 <
+                                                    BigInt.parse('2'))) &&
+                                            !(state.settled1)))) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started2, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
@@ -582,23 +735,49 @@ final class ShardedSchedulerMachine {
             })(),
             started1: (() {
               final _ = ((_p0 == "j1")
-                  ? (((((((state.phase1 == "ready") ||
-                                            (state.phase1 == "running")) &&
-                                        (state.nextShard1 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started1) ==
-                                        state.nextShard1)) &&
+                  ? ((((((((((state.phase1 == "ready") ||
+                                                        (state.phase1 ==
+                                                            "running")) &&
+                                                    (state.nextShard1 <
+                                                        BigInt.parse('2'))) &&
+                                                (countBits(state.started1) ==
+                                                    state.nextShard1)) &&
+                                            (_p1 == state.nextShard1)) &&
+                                        (countBits(state.inFlight1) ==
+                                            BigInt.zero)) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started1, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
                                 BigInt.parse('2'))) &&
                         !(state.deadline))
-                  : (((((((state.phase2 == "ready") ||
-                                            (state.phase2 == "running")) &&
-                                        (state.nextShard2 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started2) ==
-                                        state.nextShard2)) &&
+                  : (((((((((((state.phase2 == "ready") ||
+                                                            (state.phase2 ==
+                                                                "running")) &&
+                                                        (state.nextShard2 <
+                                                            BigInt.parse(
+                                                              '2',
+                                                            ))) &&
+                                                    (countBits(
+                                                          state.started2,
+                                                        ) ==
+                                                        state.nextShard2)) &&
+                                                (_p1 == state.nextShard2)) &&
+                                            (countBits(state.inFlight2) ==
+                                                BigInt.zero)) &&
+                                        !(((((state.phase1 == "ready") ||
+                                                    (state.phase1 ==
+                                                        "running")) &&
+                                                (state.nextShard1 <
+                                                    BigInt.parse('2'))) &&
+                                            !(state.settled1)))) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started2, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
@@ -610,23 +789,49 @@ final class ShardedSchedulerMachine {
             })(),
             started2: (() {
               final _ = ((_p0 == "j1")
-                  ? (((((((state.phase1 == "ready") ||
-                                            (state.phase1 == "running")) &&
-                                        (state.nextShard1 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started1) ==
-                                        state.nextShard1)) &&
+                  ? ((((((((((state.phase1 == "ready") ||
+                                                        (state.phase1 ==
+                                                            "running")) &&
+                                                    (state.nextShard1 <
+                                                        BigInt.parse('2'))) &&
+                                                (countBits(state.started1) ==
+                                                    state.nextShard1)) &&
+                                            (_p1 == state.nextShard1)) &&
+                                        (countBits(state.inFlight1) ==
+                                            BigInt.zero)) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started1, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
                                 BigInt.parse('2'))) &&
                         !(state.deadline))
-                  : (((((((state.phase2 == "ready") ||
-                                            (state.phase2 == "running")) &&
-                                        (state.nextShard2 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started2) ==
-                                        state.nextShard2)) &&
+                  : (((((((((((state.phase2 == "ready") ||
+                                                            (state.phase2 ==
+                                                                "running")) &&
+                                                        (state.nextShard2 <
+                                                            BigInt.parse(
+                                                              '2',
+                                                            ))) &&
+                                                    (countBits(
+                                                          state.started2,
+                                                        ) ==
+                                                        state.nextShard2)) &&
+                                                (_p1 == state.nextShard2)) &&
+                                            (countBits(state.inFlight2) ==
+                                                BigInt.zero)) &&
+                                        !(((((state.phase1 == "ready") ||
+                                                    (state.phase1 ==
+                                                        "running")) &&
+                                                (state.nextShard1 <
+                                                    BigInt.parse('2'))) &&
+                                            !(state.settled1)))) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started2, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
@@ -638,23 +843,49 @@ final class ShardedSchedulerMachine {
             })(),
             inFlight1: (() {
               final _ = ((_p0 == "j1")
-                  ? (((((((state.phase1 == "ready") ||
-                                            (state.phase1 == "running")) &&
-                                        (state.nextShard1 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started1) ==
-                                        state.nextShard1)) &&
+                  ? ((((((((((state.phase1 == "ready") ||
+                                                        (state.phase1 ==
+                                                            "running")) &&
+                                                    (state.nextShard1 <
+                                                        BigInt.parse('2'))) &&
+                                                (countBits(state.started1) ==
+                                                    state.nextShard1)) &&
+                                            (_p1 == state.nextShard1)) &&
+                                        (countBits(state.inFlight1) ==
+                                            BigInt.zero)) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started1, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
                                 BigInt.parse('2'))) &&
                         !(state.deadline))
-                  : (((((((state.phase2 == "ready") ||
-                                            (state.phase2 == "running")) &&
-                                        (state.nextShard2 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started2) ==
-                                        state.nextShard2)) &&
+                  : (((((((((((state.phase2 == "ready") ||
+                                                            (state.phase2 ==
+                                                                "running")) &&
+                                                        (state.nextShard2 <
+                                                            BigInt.parse(
+                                                              '2',
+                                                            ))) &&
+                                                    (countBits(
+                                                          state.started2,
+                                                        ) ==
+                                                        state.nextShard2)) &&
+                                                (_p1 == state.nextShard2)) &&
+                                            (countBits(state.inFlight2) ==
+                                                BigInt.zero)) &&
+                                        !(((((state.phase1 == "ready") ||
+                                                    (state.phase1 ==
+                                                        "running")) &&
+                                                (state.nextShard1 <
+                                                    BigInt.parse('2'))) &&
+                                            !(state.settled1)))) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started2, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
@@ -666,23 +897,49 @@ final class ShardedSchedulerMachine {
             })(),
             inFlight2: (() {
               final _ = ((_p0 == "j1")
-                  ? (((((((state.phase1 == "ready") ||
-                                            (state.phase1 == "running")) &&
-                                        (state.nextShard1 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started1) ==
-                                        state.nextShard1)) &&
+                  ? ((((((((((state.phase1 == "ready") ||
+                                                        (state.phase1 ==
+                                                            "running")) &&
+                                                    (state.nextShard1 <
+                                                        BigInt.parse('2'))) &&
+                                                (countBits(state.started1) ==
+                                                    state.nextShard1)) &&
+                                            (_p1 == state.nextShard1)) &&
+                                        (countBits(state.inFlight1) ==
+                                            BigInt.zero)) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started1, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
                                 BigInt.parse('2'))) &&
                         !(state.deadline))
-                  : (((((((state.phase2 == "ready") ||
-                                            (state.phase2 == "running")) &&
-                                        (state.nextShard2 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started2) ==
-                                        state.nextShard2)) &&
+                  : (((((((((((state.phase2 == "ready") ||
+                                                            (state.phase2 ==
+                                                                "running")) &&
+                                                        (state.nextShard2 <
+                                                            BigInt.parse(
+                                                              '2',
+                                                            ))) &&
+                                                    (countBits(
+                                                          state.started2,
+                                                        ) ==
+                                                        state.nextShard2)) &&
+                                                (_p1 == state.nextShard2)) &&
+                                            (countBits(state.inFlight2) ==
+                                                BigInt.zero)) &&
+                                        !(((((state.phase1 == "ready") ||
+                                                    (state.phase1 ==
+                                                        "running")) &&
+                                                (state.nextShard1 <
+                                                    BigInt.parse('2'))) &&
+                                            !(state.settled1)))) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started2, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
@@ -694,23 +951,49 @@ final class ShardedSchedulerMachine {
             })(),
             seen1: (() {
               final _ = ((_p0 == "j1")
-                  ? (((((((state.phase1 == "ready") ||
-                                            (state.phase1 == "running")) &&
-                                        (state.nextShard1 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started1) ==
-                                        state.nextShard1)) &&
+                  ? ((((((((((state.phase1 == "ready") ||
+                                                        (state.phase1 ==
+                                                            "running")) &&
+                                                    (state.nextShard1 <
+                                                        BigInt.parse('2'))) &&
+                                                (countBits(state.started1) ==
+                                                    state.nextShard1)) &&
+                                            (_p1 == state.nextShard1)) &&
+                                        (countBits(state.inFlight1) ==
+                                            BigInt.zero)) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started1, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
                                 BigInt.parse('2'))) &&
                         !(state.deadline))
-                  : (((((((state.phase2 == "ready") ||
-                                            (state.phase2 == "running")) &&
-                                        (state.nextShard2 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started2) ==
-                                        state.nextShard2)) &&
+                  : (((((((((((state.phase2 == "ready") ||
+                                                            (state.phase2 ==
+                                                                "running")) &&
+                                                        (state.nextShard2 <
+                                                            BigInt.parse(
+                                                              '2',
+                                                            ))) &&
+                                                    (countBits(
+                                                          state.started2,
+                                                        ) ==
+                                                        state.nextShard2)) &&
+                                                (_p1 == state.nextShard2)) &&
+                                            (countBits(state.inFlight2) ==
+                                                BigInt.zero)) &&
+                                        !(((((state.phase1 == "ready") ||
+                                                    (state.phase1 ==
+                                                        "running")) &&
+                                                (state.nextShard1 <
+                                                    BigInt.parse('2'))) &&
+                                            !(state.settled1)))) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started2, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
@@ -720,23 +1003,49 @@ final class ShardedSchedulerMachine {
             })(),
             seen2: (() {
               final _ = ((_p0 == "j1")
-                  ? (((((((state.phase1 == "ready") ||
-                                            (state.phase1 == "running")) &&
-                                        (state.nextShard1 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started1) ==
-                                        state.nextShard1)) &&
+                  ? ((((((((((state.phase1 == "ready") ||
+                                                        (state.phase1 ==
+                                                            "running")) &&
+                                                    (state.nextShard1 <
+                                                        BigInt.parse('2'))) &&
+                                                (countBits(state.started1) ==
+                                                    state.nextShard1)) &&
+                                            (_p1 == state.nextShard1)) &&
+                                        (countBits(state.inFlight1) ==
+                                            BigInt.zero)) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started1, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
                                 BigInt.parse('2'))) &&
                         !(state.deadline))
-                  : (((((((state.phase2 == "ready") ||
-                                            (state.phase2 == "running")) &&
-                                        (state.nextShard2 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started2) ==
-                                        state.nextShard2)) &&
+                  : (((((((((((state.phase2 == "ready") ||
+                                                            (state.phase2 ==
+                                                                "running")) &&
+                                                        (state.nextShard2 <
+                                                            BigInt.parse(
+                                                              '2',
+                                                            ))) &&
+                                                    (countBits(
+                                                          state.started2,
+                                                        ) ==
+                                                        state.nextShard2)) &&
+                                                (_p1 == state.nextShard2)) &&
+                                            (countBits(state.inFlight2) ==
+                                                BigInt.zero)) &&
+                                        !(((((state.phase1 == "ready") ||
+                                                    (state.phase1 ==
+                                                        "running")) &&
+                                                (state.nextShard1 <
+                                                    BigInt.parse('2'))) &&
+                                            !(state.settled1)))) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started2, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
@@ -746,23 +1055,49 @@ final class ShardedSchedulerMachine {
             })(),
             verdict1: (() {
               final _ = ((_p0 == "j1")
-                  ? (((((((state.phase1 == "ready") ||
-                                            (state.phase1 == "running")) &&
-                                        (state.nextShard1 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started1) ==
-                                        state.nextShard1)) &&
+                  ? ((((((((((state.phase1 == "ready") ||
+                                                        (state.phase1 ==
+                                                            "running")) &&
+                                                    (state.nextShard1 <
+                                                        BigInt.parse('2'))) &&
+                                                (countBits(state.started1) ==
+                                                    state.nextShard1)) &&
+                                            (_p1 == state.nextShard1)) &&
+                                        (countBits(state.inFlight1) ==
+                                            BigInt.zero)) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started1, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
                                 BigInt.parse('2'))) &&
                         !(state.deadline))
-                  : (((((((state.phase2 == "ready") ||
-                                            (state.phase2 == "running")) &&
-                                        (state.nextShard2 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started2) ==
-                                        state.nextShard2)) &&
+                  : (((((((((((state.phase2 == "ready") ||
+                                                            (state.phase2 ==
+                                                                "running")) &&
+                                                        (state.nextShard2 <
+                                                            BigInt.parse(
+                                                              '2',
+                                                            ))) &&
+                                                    (countBits(
+                                                          state.started2,
+                                                        ) ==
+                                                        state.nextShard2)) &&
+                                                (_p1 == state.nextShard2)) &&
+                                            (countBits(state.inFlight2) ==
+                                                BigInt.zero)) &&
+                                        !(((((state.phase1 == "ready") ||
+                                                    (state.phase1 ==
+                                                        "running")) &&
+                                                (state.nextShard1 <
+                                                    BigInt.parse('2'))) &&
+                                            !(state.settled1)))) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started2, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
@@ -772,23 +1107,49 @@ final class ShardedSchedulerMachine {
             })(),
             verdict2: (() {
               final _ = ((_p0 == "j1")
-                  ? (((((((state.phase1 == "ready") ||
-                                            (state.phase1 == "running")) &&
-                                        (state.nextShard1 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started1) ==
-                                        state.nextShard1)) &&
+                  ? ((((((((((state.phase1 == "ready") ||
+                                                        (state.phase1 ==
+                                                            "running")) &&
+                                                    (state.nextShard1 <
+                                                        BigInt.parse('2'))) &&
+                                                (countBits(state.started1) ==
+                                                    state.nextShard1)) &&
+                                            (_p1 == state.nextShard1)) &&
+                                        (countBits(state.inFlight1) ==
+                                            BigInt.zero)) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started1, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
                                 BigInt.parse('2'))) &&
                         !(state.deadline))
-                  : (((((((state.phase2 == "ready") ||
-                                            (state.phase2 == "running")) &&
-                                        (state.nextShard2 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started2) ==
-                                        state.nextShard2)) &&
+                  : (((((((((((state.phase2 == "ready") ||
+                                                            (state.phase2 ==
+                                                                "running")) &&
+                                                        (state.nextShard2 <
+                                                            BigInt.parse(
+                                                              '2',
+                                                            ))) &&
+                                                    (countBits(
+                                                          state.started2,
+                                                        ) ==
+                                                        state.nextShard2)) &&
+                                                (_p1 == state.nextShard2)) &&
+                                            (countBits(state.inFlight2) ==
+                                                BigInt.zero)) &&
+                                        !(((((state.phase1 == "ready") ||
+                                                    (state.phase1 ==
+                                                        "running")) &&
+                                                (state.nextShard1 <
+                                                    BigInt.parse('2'))) &&
+                                            !(state.settled1)))) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started2, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
@@ -798,23 +1159,49 @@ final class ShardedSchedulerMachine {
             })(),
             settled1: (() {
               final _ = ((_p0 == "j1")
-                  ? (((((((state.phase1 == "ready") ||
-                                            (state.phase1 == "running")) &&
-                                        (state.nextShard1 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started1) ==
-                                        state.nextShard1)) &&
+                  ? ((((((((((state.phase1 == "ready") ||
+                                                        (state.phase1 ==
+                                                            "running")) &&
+                                                    (state.nextShard1 <
+                                                        BigInt.parse('2'))) &&
+                                                (countBits(state.started1) ==
+                                                    state.nextShard1)) &&
+                                            (_p1 == state.nextShard1)) &&
+                                        (countBits(state.inFlight1) ==
+                                            BigInt.zero)) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started1, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
                                 BigInt.parse('2'))) &&
                         !(state.deadline))
-                  : (((((((state.phase2 == "ready") ||
-                                            (state.phase2 == "running")) &&
-                                        (state.nextShard2 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started2) ==
-                                        state.nextShard2)) &&
+                  : (((((((((((state.phase2 == "ready") ||
+                                                            (state.phase2 ==
+                                                                "running")) &&
+                                                        (state.nextShard2 <
+                                                            BigInt.parse(
+                                                              '2',
+                                                            ))) &&
+                                                    (countBits(
+                                                          state.started2,
+                                                        ) ==
+                                                        state.nextShard2)) &&
+                                                (_p1 == state.nextShard2)) &&
+                                            (countBits(state.inFlight2) ==
+                                                BigInt.zero)) &&
+                                        !(((((state.phase1 == "ready") ||
+                                                    (state.phase1 ==
+                                                        "running")) &&
+                                                (state.nextShard1 <
+                                                    BigInt.parse('2'))) &&
+                                            !(state.settled1)))) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started2, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
@@ -824,23 +1211,49 @@ final class ShardedSchedulerMachine {
             })(),
             settled2: (() {
               final _ = ((_p0 == "j1")
-                  ? (((((((state.phase1 == "ready") ||
-                                            (state.phase1 == "running")) &&
-                                        (state.nextShard1 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started1) ==
-                                        state.nextShard1)) &&
+                  ? ((((((((((state.phase1 == "ready") ||
+                                                        (state.phase1 ==
+                                                            "running")) &&
+                                                    (state.nextShard1 <
+                                                        BigInt.parse('2'))) &&
+                                                (countBits(state.started1) ==
+                                                    state.nextShard1)) &&
+                                            (_p1 == state.nextShard1)) &&
+                                        (countBits(state.inFlight1) ==
+                                            BigInt.zero)) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started1, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
                                 BigInt.parse('2'))) &&
                         !(state.deadline))
-                  : (((((((state.phase2 == "ready") ||
-                                            (state.phase2 == "running")) &&
-                                        (state.nextShard2 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started2) ==
-                                        state.nextShard2)) &&
+                  : (((((((((((state.phase2 == "ready") ||
+                                                            (state.phase2 ==
+                                                                "running")) &&
+                                                        (state.nextShard2 <
+                                                            BigInt.parse(
+                                                              '2',
+                                                            ))) &&
+                                                    (countBits(
+                                                          state.started2,
+                                                        ) ==
+                                                        state.nextShard2)) &&
+                                                (_p1 == state.nextShard2)) &&
+                                            (countBits(state.inFlight2) ==
+                                                BigInt.zero)) &&
+                                        !(((((state.phase1 == "ready") ||
+                                                    (state.phase1 ==
+                                                        "running")) &&
+                                                (state.nextShard1 <
+                                                    BigInt.parse('2'))) &&
+                                            !(state.settled1)))) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started2, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
@@ -850,23 +1263,49 @@ final class ShardedSchedulerMachine {
             })(),
             settleCount1: (() {
               final _ = ((_p0 == "j1")
-                  ? (((((((state.phase1 == "ready") ||
-                                            (state.phase1 == "running")) &&
-                                        (state.nextShard1 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started1) ==
-                                        state.nextShard1)) &&
+                  ? ((((((((((state.phase1 == "ready") ||
+                                                        (state.phase1 ==
+                                                            "running")) &&
+                                                    (state.nextShard1 <
+                                                        BigInt.parse('2'))) &&
+                                                (countBits(state.started1) ==
+                                                    state.nextShard1)) &&
+                                            (_p1 == state.nextShard1)) &&
+                                        (countBits(state.inFlight1) ==
+                                            BigInt.zero)) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started1, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
                                 BigInt.parse('2'))) &&
                         !(state.deadline))
-                  : (((((((state.phase2 == "ready") ||
-                                            (state.phase2 == "running")) &&
-                                        (state.nextShard2 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started2) ==
-                                        state.nextShard2)) &&
+                  : (((((((((((state.phase2 == "ready") ||
+                                                            (state.phase2 ==
+                                                                "running")) &&
+                                                        (state.nextShard2 <
+                                                            BigInt.parse(
+                                                              '2',
+                                                            ))) &&
+                                                    (countBits(
+                                                          state.started2,
+                                                        ) ==
+                                                        state.nextShard2)) &&
+                                                (_p1 == state.nextShard2)) &&
+                                            (countBits(state.inFlight2) ==
+                                                BigInt.zero)) &&
+                                        !(((((state.phase1 == "ready") ||
+                                                    (state.phase1 ==
+                                                        "running")) &&
+                                                (state.nextShard1 <
+                                                    BigInt.parse('2'))) &&
+                                            !(state.settled1)))) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started2, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
@@ -876,23 +1315,49 @@ final class ShardedSchedulerMachine {
             })(),
             settleCount2: (() {
               final _ = ((_p0 == "j1")
-                  ? (((((((state.phase1 == "ready") ||
-                                            (state.phase1 == "running")) &&
-                                        (state.nextShard1 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started1) ==
-                                        state.nextShard1)) &&
+                  ? ((((((((((state.phase1 == "ready") ||
+                                                        (state.phase1 ==
+                                                            "running")) &&
+                                                    (state.nextShard1 <
+                                                        BigInt.parse('2'))) &&
+                                                (countBits(state.started1) ==
+                                                    state.nextShard1)) &&
+                                            (_p1 == state.nextShard1)) &&
+                                        (countBits(state.inFlight1) ==
+                                            BigInt.zero)) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started1, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
                                 BigInt.parse('2'))) &&
                         !(state.deadline))
-                  : (((((((state.phase2 == "ready") ||
-                                            (state.phase2 == "running")) &&
-                                        (state.nextShard2 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started2) ==
-                                        state.nextShard2)) &&
+                  : (((((((((((state.phase2 == "ready") ||
+                                                            (state.phase2 ==
+                                                                "running")) &&
+                                                        (state.nextShard2 <
+                                                            BigInt.parse(
+                                                              '2',
+                                                            ))) &&
+                                                    (countBits(
+                                                          state.started2,
+                                                        ) ==
+                                                        state.nextShard2)) &&
+                                                (_p1 == state.nextShard2)) &&
+                                            (countBits(state.inFlight2) ==
+                                                BigInt.zero)) &&
+                                        !(((((state.phase1 == "ready") ||
+                                                    (state.phase1 ==
+                                                        "running")) &&
+                                                (state.nextShard1 <
+                                                    BigInt.parse('2'))) &&
+                                            !(state.settled1)))) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started2, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
@@ -902,23 +1367,49 @@ final class ShardedSchedulerMachine {
             })(),
             deadline: (() {
               final _ = ((_p0 == "j1")
-                  ? (((((((state.phase1 == "ready") ||
-                                            (state.phase1 == "running")) &&
-                                        (state.nextShard1 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started1) ==
-                                        state.nextShard1)) &&
+                  ? ((((((((((state.phase1 == "ready") ||
+                                                        (state.phase1 ==
+                                                            "running")) &&
+                                                    (state.nextShard1 <
+                                                        BigInt.parse('2'))) &&
+                                                (countBits(state.started1) ==
+                                                    state.nextShard1)) &&
+                                            (_p1 == state.nextShard1)) &&
+                                        (countBits(state.inFlight1) ==
+                                            BigInt.zero)) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started1, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
                                 BigInt.parse('2'))) &&
                         !(state.deadline))
-                  : (((((((state.phase2 == "ready") ||
-                                            (state.phase2 == "running")) &&
-                                        (state.nextShard2 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started2) ==
-                                        state.nextShard2)) &&
+                  : (((((((((((state.phase2 == "ready") ||
+                                                            (state.phase2 ==
+                                                                "running")) &&
+                                                        (state.nextShard2 <
+                                                            BigInt.parse(
+                                                              '2',
+                                                            ))) &&
+                                                    (countBits(
+                                                          state.started2,
+                                                        ) ==
+                                                        state.nextShard2)) &&
+                                                (_p1 == state.nextShard2)) &&
+                                            (countBits(state.inFlight2) ==
+                                                BigInt.zero)) &&
+                                        !(((((state.phase1 == "ready") ||
+                                                    (state.phase1 ==
+                                                        "running")) &&
+                                                (state.nextShard1 <
+                                                    BigInt.parse('2'))) &&
+                                            !(state.settled1)))) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started2, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
@@ -928,23 +1419,49 @@ final class ShardedSchedulerMachine {
             })(),
             flightAtDeadline1: (() {
               final _ = ((_p0 == "j1")
-                  ? (((((((state.phase1 == "ready") ||
-                                            (state.phase1 == "running")) &&
-                                        (state.nextShard1 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started1) ==
-                                        state.nextShard1)) &&
+                  ? ((((((((((state.phase1 == "ready") ||
+                                                        (state.phase1 ==
+                                                            "running")) &&
+                                                    (state.nextShard1 <
+                                                        BigInt.parse('2'))) &&
+                                                (countBits(state.started1) ==
+                                                    state.nextShard1)) &&
+                                            (_p1 == state.nextShard1)) &&
+                                        (countBits(state.inFlight1) ==
+                                            BigInt.zero)) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started1, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
                                 BigInt.parse('2'))) &&
                         !(state.deadline))
-                  : (((((((state.phase2 == "ready") ||
-                                            (state.phase2 == "running")) &&
-                                        (state.nextShard2 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started2) ==
-                                        state.nextShard2)) &&
+                  : (((((((((((state.phase2 == "ready") ||
+                                                            (state.phase2 ==
+                                                                "running")) &&
+                                                        (state.nextShard2 <
+                                                            BigInt.parse(
+                                                              '2',
+                                                            ))) &&
+                                                    (countBits(
+                                                          state.started2,
+                                                        ) ==
+                                                        state.nextShard2)) &&
+                                                (_p1 == state.nextShard2)) &&
+                                            (countBits(state.inFlight2) ==
+                                                BigInt.zero)) &&
+                                        !(((((state.phase1 == "ready") ||
+                                                    (state.phase1 ==
+                                                        "running")) &&
+                                                (state.nextShard1 <
+                                                    BigInt.parse('2'))) &&
+                                            !(state.settled1)))) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started2, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
@@ -954,23 +1471,49 @@ final class ShardedSchedulerMachine {
             })(),
             flightAtDeadline2: (() {
               final _ = ((_p0 == "j1")
-                  ? (((((((state.phase1 == "ready") ||
-                                            (state.phase1 == "running")) &&
-                                        (state.nextShard1 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started1) ==
-                                        state.nextShard1)) &&
+                  ? ((((((((((state.phase1 == "ready") ||
+                                                        (state.phase1 ==
+                                                            "running")) &&
+                                                    (state.nextShard1 <
+                                                        BigInt.parse('2'))) &&
+                                                (countBits(state.started1) ==
+                                                    state.nextShard1)) &&
+                                            (_p1 == state.nextShard1)) &&
+                                        (countBits(state.inFlight1) ==
+                                            BigInt.zero)) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started1, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <
                                 BigInt.parse('2'))) &&
                         !(state.deadline))
-                  : (((((((state.phase2 == "ready") ||
-                                            (state.phase2 == "running")) &&
-                                        (state.nextShard2 <
-                                            BigInt.parse('2'))) &&
-                                    (countBits(state.started2) ==
-                                        state.nextShard2)) &&
+                  : (((((((((((state.phase2 == "ready") ||
+                                                            (state.phase2 ==
+                                                                "running")) &&
+                                                        (state.nextShard2 <
+                                                            BigInt.parse(
+                                                              '2',
+                                                            ))) &&
+                                                    (countBits(
+                                                          state.started2,
+                                                        ) ==
+                                                        state.nextShard2)) &&
+                                                (_p1 == state.nextShard2)) &&
+                                            (countBits(state.inFlight2) ==
+                                                BigInt.zero)) &&
+                                        !(((((state.phase1 == "ready") ||
+                                                    (state.phase1 ==
+                                                        "running")) &&
+                                                (state.nextShard1 <
+                                                    BigInt.parse('2'))) &&
+                                            !(state.settled1)))) &&
+                                    ((state.phase1 != "checking") ||
+                                        ((countBits(state.inFlight1) +
+                                                countBits(state.inFlight2)) <
+                                            BigInt.one))) &&
                                 (bitAt(state.started2, _p1) == BigInt.zero)) &&
                             ((countBits(state.inFlight1) +
                                     countBits(state.inFlight2)) <

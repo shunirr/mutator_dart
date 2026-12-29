@@ -3,7 +3,7 @@
 // quintVersion: 0.35.1
 // irVersion: 0.2
 // generatorVersion: 0.1.0
-// fingerprint: 74c96370a533897520172a7426b7ac870bdffe924ce2ef1af70f390536bc922f
+// fingerprint: 41b8dbf94c35f599223a465eadb5a525eaff8203b0ae0cb7a1718e1b0cf2c287
 import '../lib/sharded_scheduler.g.dart';
 
 import 'package:qntgen_mbt/qntgen_mbt.dart' as qnt_mbt;

@@ -83,7 +83,7 @@ All responses are strictly validated against the discovered inventory and reques
 
 ## Formal Verification & Deterministic Quality Gates
 
-Concurrency and cache safety invariants are modeled in executable [Quint](https://github.com/quint-co/quint) specifications (`specs/quint/`). qntgen lowers each spec to a Portable Model IR and generates a Dart state machine plus an MBT harness under `specs/quint/generated/`; CI checks invariants with randomized `quint run` simulation and Apalache-backed `quint verify` to 30 steps for the run clock and cache models and 10 steps for the scheduler, then replays official Quint ITF traces against the generated models. These bounded checks do not establish behavior beyond the configured depths:
+Concurrency and cache safety invariants are modeled in executable [Quint](https://github.com/quint-co/quint) specifications (`specs/quint/`). qntgen lowers each spec to a Portable Model IR and generates a Dart state machine plus an MBT harness under `specs/quint/generated/`; CI checks invariants with randomized `quint run` simulation and Apalache-backed `quint verify` to 30 steps for the run clock and cache models and 10 steps for the scheduler. Official Quint ITF traces are replayed against both the generated models and production adapters for `RunClock`, checkpoint/snapshot persistence, and `runSharded`. These bounded checks do not establish behavior beyond the configured depths:
 
 | Model | Quint Spec | Generated Dart Model / MBT Test | Verified Invariants |
 | --- | --- | --- | --- |

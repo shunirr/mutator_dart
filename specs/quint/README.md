@@ -3,7 +3,9 @@
 These executable Quint specifications replace the previous TLA+ models. They
 describe the deterministic state machines behind the scheduler, incremental
 cache, and run clock; qntgen lowers each spec into Dart model code and an MBT
-harness, which are checked against official Quint traces.
+harness, which are checked against official Quint traces. The same ITF traces
+also drive adapters for the production RunClock, checkpoint/snapshot code, and
+sharded scheduler in `test/formal/production_mbt_test.dart`.
 
 | Model | Spec | Generated Dart model | MBT test | Invariants |
 | --- | --- | --- | --- | --- |
@@ -41,8 +43,12 @@ and incremental cache, and 10 steps for the sharded scheduler. It checks
 qntgen's supported subset, compiles Portable Model IR, regenerates Dart into a
 temp directory and diffs it against the committed generated files, generates
 official `quint run --mbt` ITF traces, and replays them through the generated
-Dart state machines with `qntgen_mbt`. The Apalache checks establish the
-invariants only for executions up to their configured bounds.
+Dart state machines with `qntgen_mbt` and through adapters that call the
+production RunClock, JsonlCheckpoint/snapshot store, and `runSharded`. The
+scheduler model keeps at most one in-flight shard per job; broader scheduler
+concurrency remains covered by `test/exec/shard_scheduler_test.dart`. The
+Apalache checks establish the invariants only for executions up to their
+configured bounds.
 
 To regenerate the committed Dart models and MBT harnesses after editing a
 spec:

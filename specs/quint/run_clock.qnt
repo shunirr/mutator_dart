@@ -4,7 +4,8 @@ module run_clock {
   // constants Budget=3, StallBudget=2, LoadLimit=2, FileCount=2.
   pure val budget = 3
   pure val stallBudget = 2
-  pure val loadLimit = 2
+  // RunClock clamps the load timeout to at least the total timeout.
+  pure val loadLimit = 3
   pure val fileCount = 2
 
   var countLoading: bool
@@ -59,7 +60,7 @@ module run_clock {
     activeFiles' = activeFiles + 1,
     endedFiles' = endedFiles,
     remaining' = remaining,
-    stallRemaining' = stallRemaining,
+    stallRemaining' = if (countLoading) stallRemaining else stallBudget,
     loadTicks' = 0,
     budgetAtLoad' = budgetAtLoad,
     expired' = expired,

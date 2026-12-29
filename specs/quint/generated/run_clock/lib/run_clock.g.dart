@@ -3,14 +3,14 @@
 // quintVersion: 0.35.1
 // irVersion: 0.2
 // generatorVersion: 0.1.0
-// fingerprint: 380471d67c2110f083a7e7109b9ec8f61d5d44f149e415838c0facaf805e003d
+// fingerprint: 18eb0d82d524929eca812dfb720a3e857c527088bd3c9057cab659a3ec7a577a
 // ignore_for_file: dead_code, no_leading_underscores_for_local_identifiers
 
 final budget = BigInt.parse('3');
 
 final stallBudget = BigInt.parse('2');
 
-final loadLimit = BigInt.parse('2');
+final loadLimit = BigInt.parse('3');
 
 final fileCount = BigInt.parse('2');
 
@@ -212,7 +212,9 @@ final class RunClockMachine {
             activeFiles: (state.activeFiles + BigInt.one),
             endedFiles: state.endedFiles,
             remaining: state.remaining,
-            stallRemaining: state.stallRemaining,
+            stallRemaining: (state.countLoading
+                ? state.stallRemaining
+                : stallBudget),
             loadTicks: BigInt.zero,
             budgetAtLoad: state.budgetAtLoad,
             expired: state.expired,
