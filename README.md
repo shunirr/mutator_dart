@@ -28,7 +28,7 @@ Because results are cached by **position-independent function scope hash**, **te
 - **Dart SDK**: `>=3.13.0 <4.0.0` (tested on Dart `3.14.5`)
 - **Flutter SDK**: required only when testing Flutter packages with `--runner flutter-test` (or `auto` on a Flutter project)
 - **Git**: required for `--since`, `--watch` Git defaults, and `--shared-cache`
-- **Node.js 24.16.0 + npm**: required only for Quint formal verification and qntgen regeneration (`specs/quint/`)
+- **Node.js 24.16.0 + npm and Java 21**: required only for Quint formal verification and qntgen regeneration (`specs/quint/`); Apalache checks invariants to bounds of 30 steps for the run clock and cache models, and 10 steps for the scheduler
 - Target packages must have resolved dependencies (`.dart_tool/package_config.json` via `dart pub get` or `flutter pub get`).
 
 ---

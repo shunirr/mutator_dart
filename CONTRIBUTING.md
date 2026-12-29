@@ -6,9 +6,9 @@ requests, verification, and releases. Coding agents should also read
 
 ## Setup
 
-The Dart SDK and Node.js are pinned with [mise](https://mise.jdx.dev/) (Dart
-3.14.5; `pubspec.yaml` requires `>=3.13.0 <4.0.0`; Node 24.16.0 for Quint
-formal verification). Quint/qntgen are pinned in `package.json` /
+The Dart SDK, Node.js, and Java are pinned with [mise](https://mise.jdx.dev/)
+(Dart 3.14.5; `pubspec.yaml` requires `>=3.13.0 <4.0.0`; Node 24.16.0 and
+Temurin 21.0.13+9 for Quint formal verification). Quint/qntgen are pinned in `package.json` /
 `package-lock.json`:
 
 ```sh
@@ -74,7 +74,7 @@ For broader verification, run:
 
 ```sh
 dart run tool/verify.dart --stage full
-bash tool/run_quint.sh   # Quint invariants + generated MBT replay; see specs/quint/README.md
+bash tool/run_quint.sh   # Quint simulation, Apalache checks, and generated MBT replay; see specs/quint/README.md
 ```
 
 Notes for contributors:
