@@ -1,9 +1,34 @@
 import 'dart:async';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:mutator_dart/src/exec/run_clock.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('observation reports remaining budgets from monotonic elapsed time', () {
+    fakeAsync((async) {
+      async.elapse(const Duration(milliseconds: 3));
+      final clock = RunClock(
+        const RunClockOptions(
+          timeoutMs: 10,
+          stallMs: 4,
+          countLoading: true,
+          files: 1,
+        ),
+        nowMicros: () => async.elapsed.inMicroseconds,
+      );
+
+      clock.loaded('a.dart');
+      expect(clock.observation.remainingMs, 10);
+      expect(clock.observation.stallRemainingMs, 4);
+
+      async.elapse(const Duration(milliseconds: 1));
+      expect(clock.observation.remainingMs, 9);
+      expect(clock.observation.stallRemainingMs, 3);
+      clock.stop();
+    });
+  });
+
   test('zero budget and zero files are valid boundary inputs', () async {
     final zeroBudget = RunClock(
       const RunClockOptions(
