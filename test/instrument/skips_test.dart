@@ -342,6 +342,22 @@ int outer() {
         isTrue,
       );
     });
+
+    test('mutator-critical crosses doc comments and marks extension types', () {
+      const source = '''
+// mutator-critical
+/// Docs above function.
+int criticalFn(int x) => x + 1;
+
+// mutator-critical
+extension type Box(int value) {
+  int next() => value + 1;
+}
+''';
+      final result = instrument('critical.dart', source);
+      expect(result.mutants, isNotEmpty);
+      expect(result.mutants.every((Mutant m) => m.critical), isTrue);
+    });
   });
 }
 

@@ -13,6 +13,8 @@ import '../git/git_client.dart';
 /// Directory names never treated as source edits.
 const Set<String> ignoredWatchDirs = <String>{
   '.git',
+  '.dart_tool',
+  'build',
   'node_modules',
   '.mutator',
   '.tmp',
@@ -363,10 +365,16 @@ Future<Process> spawnWatchChild(
   Map<String, String> environment,
 ) {
   final script = Platform.script;
-  final isScript = script.scheme == 'file' && script.path.endsWith('.dart');
+  final scriptPath = script.scheme == 'file' ? script.toFilePath() : null;
+  final isVmScript =
+      scriptPath != null &&
+      scriptPath != Platform.resolvedExecutable &&
+      (script.path.endsWith('.dart') ||
+          script.path.endsWith('.snapshot') ||
+          script.path.endsWith('.dill'));
   return Process.start(
     Platform.resolvedExecutable,
-    <String>[if (isScript) script.toFilePath(), ...args],
+    <String>[if (isVmScript) scriptPath, ...args],
     workingDirectory: root,
     environment: <String, String>{...environment, 'MUTATOR_WATCH_CHILD': '1'},
     mode: ProcessStartMode.inheritStdio,
@@ -382,16 +390,33 @@ Future<void> runWatchCommand({
   required void Function(String message) log,
   Set<String> extraIgnoredAbsolute = const <String>{},
   Future<Process> Function(String root, List<String> args)? startChild,
-}) => runWatch(
-  root: root,
-  throttleMs: throttleMs,
-  runOnce: () async {
-    final child = startChild != null
-        ? await startChild(root, args)
-        : await spawnWatchChild(root, args, environment);
-    await child.exitCode;
-  },
-  log: log,
-  environment: environment,
-  extraIgnoredAbsolute: extraIgnoredAbsolute,
-);
+}) async {
+  Process? activeChild;
+  try {
+    await runWatch(
+      root: root,
+      throttleMs: throttleMs,
+      runOnce: () async {
+        final child = startChild != null
+            ? await startChild(root, args)
+            : await spawnWatchChild(root, args, environment);
+        activeChild = child;
+        try {
+          await child.exitCode;
+        } finally {
+          if (identical(activeChild, child)) {
+            activeChild = null;
+          }
+        }
+      },
+      log: log,
+      environment: environment,
+      extraIgnoredAbsolute: extraIgnoredAbsolute,
+    );
+  } finally {
+    final child = activeChild;
+    if (child != null) {
+      child.kill(ProcessSignal.sigterm);
+    }
+  }
+}

@@ -7,6 +7,229 @@ import 'config.dart';
 import 'critical.dart';
 import 'kill_matrix.dart';
 
+/// Where the tests stopped short of an undetected mutant, in the order a
+/// fault must pass: reach, infect, reveal.
+enum Gap {
+  notDetected('notDetected'),
+  notInfected('notInfected'),
+  notReached('notReached');
+
+  const Gap(this.wireName);
+
+  final String wireName;
+}
+
+/// A skipped or todo test on changed lines of a test file.
+@immutable
+final class SkippedTest {
+  const SkippedTest({
+    required this.file,
+    required this.line,
+    required this.text,
+  });
+
+  final String file;
+  final int line;
+  final String text;
+}
+
+/// A test whose child process runs project files.
+@immutable
+final class ChildProcessTest {
+  const ChildProcessTest({
+    required this.test,
+    required this.command,
+    required this.entries,
+  });
+
+  final String test;
+  final String command;
+  final List<String> entries;
+}
+
+/// Retry counters for timeouts or runtime errors.
+@immutable
+final class RetryCounts {
+  const RetryCounts({required this.retried, required this.confirmed});
+
+  final int retried;
+  final int confirmed;
+}
+
+/// Accepted-mutant maintenance lists recorded by the run.
+@immutable
+final class AcceptanceSummary {
+  const AcceptanceSummary({
+    required this.killed,
+    required this.stale,
+    required this.compileError,
+  });
+
+  final List<String> killed;
+  final List<String> stale;
+  final List<String> compileError;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'killed': killed,
+    'stale': stale,
+    'compileError': compileError,
+  };
+}
+
+/// Why a mutant was selected for a changed test.
+@immutable
+final class SelectionReason {
+  const SelectionReason({
+    required this.key,
+    this.reason = 'changedTest',
+    required this.tests,
+  });
+
+  final String key;
+  final String reason;
+  final List<String> tests;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'key': key,
+    'reason': reason,
+    'tests': tests,
+  };
+}
+
+/// Test ids added, changed, or removed between runs.
+@immutable
+final class TestChanges {
+  const TestChanges({
+    required this.added,
+    required this.changed,
+    required this.removed,
+  });
+
+  final List<String> added;
+  final List<String> changed;
+  final List<String> removed;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'added': added,
+    'changed': changed,
+    'removed': removed,
+  };
+}
+
+/// Previously killed mutant in unchanged code that is undetected now.
+@immutable
+final class RegressionInfo {
+  const RegressionInfo({
+    required this.key,
+    required this.status,
+    required this.previousKillers,
+    this.previousFiles,
+  });
+
+  final String key;
+  final String status;
+  final List<String> previousKillers;
+  final List<String>? previousFiles;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'key': key,
+    'status': status,
+    'previousKillers': previousKillers,
+    if (previousFiles != null) 'previousFiles': previousFiles,
+  };
+}
+
+/// Estimate made before mutant execution.
+@immutable
+final class RunEstimateInfo {
+  const RunEstimateInfo({
+    required this.durationMs,
+    required this.workers,
+    required this.mutants,
+    required this.historySamples,
+  });
+
+  final double durationMs;
+  final int workers;
+  final int mutants;
+  final int historySamples;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'durationMs': durationMs,
+    'workers': workers,
+    'mutants': mutants,
+    'historySamples': historySamples,
+  };
+}
+
+/// Optional report metadata carried alongside a [Report].
+@immutable
+final class ReportExtras {
+  const ReportExtras({
+    this.timeoutRetries,
+    this.runtimeErrorRetries,
+    this.uncollectedTests,
+    this.noCoverage = false,
+    this.skippedTests,
+    this.acceptance,
+    this.selectionOnly = false,
+    this.unknownKeys,
+    this.childProcessTests,
+    this.selectionReasons,
+    this.regressions,
+    this.testChanges,
+    this.comparison = 'unavailable',
+    this.estimate,
+  });
+
+  final RetryCounts? timeoutRetries;
+  final RetryCounts? runtimeErrorRetries;
+  final List<String>? uncollectedTests;
+  final bool noCoverage;
+  final List<SkippedTest>? skippedTests;
+  final AcceptanceSummary? acceptance;
+  final bool selectionOnly;
+  final List<String>? unknownKeys;
+  final List<ChildProcessTest>? childProcessTests;
+  final List<SelectionReason>? selectionReasons;
+  final List<RegressionInfo>? regressions;
+  final TestChanges? testChanges;
+  final String comparison;
+  final RunEstimateInfo? estimate;
+
+  ReportExtras copyWith({
+    RetryCounts? timeoutRetries,
+    RetryCounts? runtimeErrorRetries,
+    List<String>? uncollectedTests,
+    bool? noCoverage,
+    List<SkippedTest>? skippedTests,
+    AcceptanceSummary? acceptance,
+    bool? selectionOnly,
+    List<String>? unknownKeys,
+    List<ChildProcessTest>? childProcessTests,
+    List<SelectionReason>? selectionReasons,
+    List<RegressionInfo>? regressions,
+    TestChanges? testChanges,
+    String? comparison,
+    RunEstimateInfo? estimate,
+  }) => ReportExtras(
+    timeoutRetries: timeoutRetries ?? this.timeoutRetries,
+    runtimeErrorRetries: runtimeErrorRetries ?? this.runtimeErrorRetries,
+    uncollectedTests: uncollectedTests ?? this.uncollectedTests,
+    noCoverage: noCoverage ?? this.noCoverage,
+    skippedTests: skippedTests ?? this.skippedTests,
+    acceptance: acceptance ?? this.acceptance,
+    selectionOnly: selectionOnly ?? this.selectionOnly,
+    unknownKeys: unknownKeys ?? this.unknownKeys,
+    childProcessTests: childProcessTests ?? this.childProcessTests,
+    selectionReasons: selectionReasons ?? this.selectionReasons,
+    regressions: regressions ?? this.regressions,
+    testChanges: testChanges ?? this.testChanges,
+    comparison: comparison ?? this.comparison,
+    estimate: estimate ?? this.estimate,
+  );
+}
+
 /// Score band relative to configured high/low thresholds.
 enum ScoreLevel {
   high('high'),
@@ -141,6 +364,7 @@ final class Report {
     List<String>? childProcessMutants,
     List<String>? criticalMutants,
     this.killMatrix,
+    this.extras,
   }) : entries = List<ReportEntry>.unmodifiable(entries),
        dryRunFiles = List<String>.unmodifiable(dryRunFiles),
        childProcessMutants = childProcessMutants == null
@@ -161,6 +385,7 @@ final class Report {
   final List<String>? childProcessMutants;
   final List<String>? criticalMutants;
   final KillMatrixAnalysis? killMatrix;
+  final ReportExtras? extras;
 
   Report copyWith({
     Shard? shard,
@@ -178,6 +403,8 @@ final class Report {
     bool clearCriticalMutants = false,
     KillMatrixAnalysis? killMatrix,
     bool clearKillMatrix = false,
+    ReportExtras? extras,
+    bool clearExtras = false,
   }) => Report(
     shard: clearShard ? null : (shard ?? this.shard),
     entries: entries ?? this.entries,
@@ -194,6 +421,7 @@ final class Report {
         ? null
         : (criticalMutants ?? this.criticalMutants),
     killMatrix: clearKillMatrix ? null : (killMatrix ?? this.killMatrix),
+    extras: clearExtras ? null : (extras ?? this.extras),
   );
 }
 

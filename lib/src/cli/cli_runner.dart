@@ -202,11 +202,9 @@ usage: mutator [options]
   -v, --version
 ''';
 
-String _usageText() {
-  final parser = buildCliArgParser();
-  return '''
+String _usageText() =>
+    '''
 $_usageHeader
-${parser.usage}
 
 Boolean flags can be negated (--no-fail-on-survived) to override the config file.
 After the baseline, estimated mutant execution time is shown; large runs show progress and ETA.
@@ -218,7 +216,6 @@ exit codes:
   2  quality gate failed (score below --threshold-break, a survivor with --fail-on-survived, or an undetected critical mutant)
   4  tests fail without mutants (baseline)
 ''';
-}
 
 AridOptions? _aridFromSetting(AridSetting? setting) {
   if (setting == null) {
@@ -435,6 +432,12 @@ final class _RunCommand extends _CliCommand {
       cli.environment.workingDirectory,
     );
     final root = canonicalizeWorkspacePath(resolved.root);
+    if (resolved.run.plugins != null && resolved.run.plugins!.isNotEmpty) {
+      throw const ConfigError(
+        '--plugin / YAML plugins are not dynamically loaded by mutator_dart yet; '
+        'pass MutatorPlugin instances via RunOptions.plugins in Dart code',
+      );
+    }
     final configPath = resolved.configPath;
     if (configPath != null) {
       cli.err.writeln('config: $configPath');
@@ -466,15 +469,16 @@ final class _RunCommand extends _CliCommand {
     final finalReport = critical.isEmpty
         ? report
         : report.copyWith(criticalMutants: critical);
+    final reportedEntries = reported(finalReport);
     final noCoverage =
-        finalReport.entries.isNotEmpty &&
+        reportedEntries.isNotEmpty &&
         finalReport.dryRunFiles.isNotEmpty &&
-        finalReport.entries.every(
+        reportedEntries.every(
           (ReportEntry entry) =>
               entry.status == MutantStatus.noCoverage ||
               entry.status == MutantStatus.ignored,
         );
-    final extras = ReportExtras(
+    final extras = (finalReport.extras ?? const ReportExtras()).copyWith(
       selectionOnly: options.only != null,
       noCoverage: noCoverage,
     );

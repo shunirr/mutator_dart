@@ -198,6 +198,130 @@ void main() {
       },
     );
   });
+  group('OpenedCheckpoint', () {
+    test('restores a JSONL verdict left by an earlier SQLite fallback', () {
+      final directory = Directory.systemTemp.createTempSync('mutator-opened-');
+      final sqlitePath = '${directory.path}/resume.sqlite';
+      final jsonlPath = '${directory.path}/resume.jsonl';
+      try {
+        final first = _classified();
+        final fallback = JsonlCheckpoint(jsonlPath, 'input-a');
+        fallback.save(
+          first.jobs.single,
+          MutantRunResult(
+            status: MutantStatus.killed,
+            killedBy: const <String>['test/a.dart#case'],
+            durationMs: 12,
+          ),
+        );
+        fallback.close();
+
+        final resumed = _classified();
+        final opened = openCheckpoint(sqlitePath, jsonlPath, 'input-a');
+        expect(opened.primary, isA<SqliteCheckpoint>());
+        expect(opened.secondary, isA<JsonlCheckpoint>());
+        expect(
+          opened.restore(resumed.jobs, resumed.tally, killMatrix: false),
+          isEmpty,
+        );
+        expect(resumed.tally.results.single.status, MutantStatus.killed);
+        opened.finish();
+        opened.close();
+
+        final afterPublish = _classified();
+        final clean = openCheckpoint(sqlitePath, jsonlPath, 'input-a');
+        expect(
+          clean.restore(
+            afterPublish.jobs,
+            afterPublish.tally,
+            killMatrix: false,
+          ),
+          hasLength(1),
+        );
+        clean.close();
+      } finally {
+        directory.deleteSync(recursive: true);
+      }
+    });
+
+    test('restores a SQLite verdict when SQLite is unavailable this run', () {
+      final directory = Directory.systemTemp.createTempSync('mutator-opened-');
+      final sqlitePath = '${directory.path}/resume.sqlite';
+      final jsonlPath = '${directory.path}/resume.jsonl';
+      try {
+        final first = _classified();
+        final saved = SqliteCheckpoint(sqlitePath, 'input-a');
+        saved.save(
+          first.jobs.single,
+          MutantRunResult(
+            status: MutantStatus.survived,
+            killedBy: const <String>[],
+            durationMs: 7,
+          ),
+        );
+        saved.close();
+
+        final resumed = _classified();
+        final opened = OpenedCheckpoint(
+          JsonlCheckpoint(jsonlPath, 'input-a'),
+          SqliteCheckpoint(sqlitePath, 'input-a'),
+        );
+        expect(
+          opened.restore(resumed.jobs, resumed.tally, killMatrix: false),
+          isEmpty,
+        );
+        expect(resumed.tally.results.single.status, MutantStatus.survived);
+        opened.finish();
+        opened.close();
+
+        final afterPublish = _classified();
+        final clean = SqliteCheckpoint(sqlitePath, 'input-a');
+        expect(
+          clean.restore(
+            afterPublish.jobs,
+            afterPublish.tally,
+            killMatrix: false,
+          ),
+          hasLength(1),
+        );
+        clean.close();
+      } finally {
+        directory.deleteSync(recursive: true);
+      }
+    });
+
+    test('falls back to JSONL when SQLite cannot be opened', () {
+      final directory = Directory.systemTemp.createTempSync('mutator-opened-');
+      final sqlitePath = '${directory.path}/resume.sqlite';
+      final jsonlPath = '${directory.path}/resume.jsonl';
+      try {
+        Directory(sqlitePath).createSync();
+        final first = _classified();
+        final fallback = JsonlCheckpoint(jsonlPath, 'input-a');
+        fallback.save(
+          first.jobs.single,
+          MutantRunResult(
+            status: MutantStatus.killed,
+            killedBy: const <String>['test/a.dart#case'],
+            durationMs: 3,
+          ),
+        );
+        fallback.close();
+
+        final resumed = _classified();
+        final opened = openCheckpoint(sqlitePath, jsonlPath, 'input-a');
+        expect(opened.primary, isA<JsonlCheckpoint>());
+        expect(
+          opened.restore(resumed.jobs, resumed.tally, killMatrix: false),
+          isEmpty,
+        );
+        expect(resumed.tally.results.single.status, MutantStatus.killed);
+        opened.close();
+      } finally {
+        directory.deleteSync(recursive: true);
+      }
+    });
+  });
 }
 
 ClassifiedPlan _classified() => _classifiedMany(1);

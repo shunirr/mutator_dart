@@ -95,7 +95,11 @@ CallGraph buildCallGraph(
         final other = resolve(source.file, binding.source);
         final otherIds = other == null ? null : idsByFile[other];
         if (other == null || otherIds == null) return null;
-        final importedName = binding.imported == '*' ? rest : binding.imported;
+        final importedName = binding.imported == '*'
+            ? rest
+            : rest.isEmpty
+            ? binding.imported
+            : '${binding.imported}.$rest';
         if (importedName.isEmpty) return null;
         return otherIds.contains(importedName)
             ? _key(other, importedName)

@@ -203,6 +203,8 @@ TopLevelInfo topLevelInfo(AstNode statement) {
     declares.add(statement.name.lexeme);
   } else if (statement is EnumDeclaration) {
     declares.add(statement.namePart.typeName.lexeme);
+  } else if (statement is ExtensionTypeDeclaration) {
+    declares.add(statement.namePart.typeName.lexeme);
   } else if (statement is ExtensionDeclaration && statement.name != null) {
     declares.add(statement.name!.lexeme);
   }

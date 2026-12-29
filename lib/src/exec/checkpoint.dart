@@ -28,7 +28,8 @@ final class SqliteCheckpoint implements CheckpointStore {
       Directory(p.dirname(p.absolute(path))).createSync(recursive: true);
     }
     _db = sqlite3.open(path);
-    _db.execute('''
+    try {
+      _db.execute('''
       PRAGMA busy_timeout = 5000;
       CREATE TABLE IF NOT EXISTS verdicts (
         inputs TEXT NOT NULL,
@@ -37,6 +38,10 @@ final class SqliteCheckpoint implements CheckpointStore {
         PRIMARY KEY (inputs, job)
       ) WITHOUT ROWID;
     ''');
+    } on Object {
+      _db.close();
+      rethrow;
+    }
   }
 
   final String inputs;
@@ -65,9 +70,18 @@ final class SqliteCheckpoint implements CheckpointStore {
         remaining.add(job);
         continue;
       }
-      final outcome = MutantRunResult.fromJson(
-        jsonDecode(saved) as Map<String, Object?>,
-      );
+      final MutantRunResult outcome;
+      try {
+        final decoded = jsonDecode(saved);
+        if (decoded is! Map<String, Object?>) {
+          remaining.add(job);
+          continue;
+        }
+        outcome = MutantRunResult.fromJson(decoded);
+      } on Object {
+        remaining.add(job);
+        continue;
+      }
       if (killMatrix && outcome.attribution != null) {
         remaining.add(job);
         continue;
@@ -158,7 +172,7 @@ final class JsonlCheckpoint implements CheckpointStore {
         final value = jsonDecode(line) as Map<String, Object?>;
         final record = _CheckpointRecord.fromJson(value);
         _records[_recordKey(record.inputs, record.job)] = record;
-      } on FormatException {
+      } on Object {
         if (index != lines.length - 1) {
           rethrow;
         }
@@ -266,6 +280,83 @@ final class JsonlCheckpoint implements CheckpointStore {
     if (_closed) {
       throw StateError('Checkpoint is closed');
     }
+  }
+}
+
+/// Resume stores backed by both the SQLite file and its JSONL fallback.
+///
+/// A run writes only to [primary], but restores from [secondary] as well so an
+/// interrupted run can still resume if the available backend changes between
+/// invocations (for example when SQLite fails transiently on the next run).
+final class OpenedCheckpoint implements CheckpointStore {
+  OpenedCheckpoint(this.primary, [this.secondary]);
+
+  final CheckpointStore primary;
+  final CheckpointStore? secondary;
+
+  @override
+  List<Job> restore(List<Job> jobs, Tally tally, {required bool killMatrix}) {
+    final remaining = primary.restore(jobs, tally, killMatrix: killMatrix);
+    final alternate = secondary;
+    if (alternate == null || remaining.isEmpty) {
+      return remaining;
+    }
+    return alternate.restore(remaining, tally, killMatrix: killMatrix);
+  }
+
+  @override
+  void save(Job job, MutantRunResult outcome) => primary.save(job, outcome);
+
+  @override
+  void finish() {
+    try {
+      primary.finish();
+    } finally {
+      secondary?.finish();
+    }
+  }
+
+  @override
+  void close() {
+    try {
+      primary.close();
+    } finally {
+      secondary?.close();
+    }
+  }
+}
+
+/// Opens the SQLite checkpoint at [sqlitePath], falling back to [jsonlPath].
+///
+/// Returns both stores when the other backend's file exists so verdicts saved
+/// before a backend change are not lost.
+OpenedCheckpoint openCheckpoint(
+  String sqlitePath,
+  String jsonlPath,
+  String inputs,
+) {
+  try {
+    final primary = SqliteCheckpoint(sqlitePath, inputs);
+    CheckpointStore? secondary;
+    if (File(jsonlPath).existsSync()) {
+      try {
+        secondary = JsonlCheckpoint(jsonlPath, inputs);
+      } on Object {
+        secondary = null;
+      }
+    }
+    return OpenedCheckpoint(primary, secondary);
+  } on Object {
+    final primary = JsonlCheckpoint(jsonlPath, inputs);
+    CheckpointStore? secondary;
+    if (File(sqlitePath).existsSync()) {
+      try {
+        secondary = SqliteCheckpoint(sqlitePath, inputs);
+      } on Object {
+        secondary = null;
+      }
+    }
+    return OpenedCheckpoint(primary, secondary);
   }
 }
 

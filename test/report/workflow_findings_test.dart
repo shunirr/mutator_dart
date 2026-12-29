@@ -1,7 +1,6 @@
 import 'package:mutator_dart/src/core/types.dart';
 import 'package:mutator_dart/src/policy/gate.dart';
 import 'package:mutator_dart/src/policy/kill_matrix.dart';
-import 'package:mutator_dart/src/report/text_report.dart';
 import 'package:mutator_dart/src/report/workflow_findings.dart';
 import 'package:test/test.dart';
 

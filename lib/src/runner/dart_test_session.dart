@@ -660,6 +660,7 @@ final class DartTestSession implements Session {
     String? runId,
     bool reapOrphansOnStart = true,
     bool recordActiveProcesses = false,
+    bool filterCompileErrors = true,
   }) async {
     final layout = WorkspaceLayout.detect(root);
     final mutatorDir = p.join(layout.packageRoot, '.mutator');
@@ -673,6 +674,7 @@ final class DartTestSession implements Session {
       testFiles: testFiles,
       instrumentOptions: instrumentOptions,
       runId: runId,
+      filterCompileErrors: filterCompileErrors,
     );
 
     final resolvedFlutterExe =
@@ -787,12 +789,12 @@ final class DartTestSession implements Session {
 
     final stderrBuffer = StringBuffer();
     final stdoutDone = proc.process.stdout
-        .transform(utf8.decoder)
+        .transform(const Utf8Decoder(allowMalformed: true))
         .transform(const LineSplitter())
         .listen(parser.feedLine)
         .asFuture<void>();
     final stderrDone = proc.process.stderr
-        .transform(utf8.decoder)
+        .transform(const Utf8Decoder(allowMalformed: true))
         .listen(stderrBuffer.write)
         .asFuture<void>();
 
@@ -896,12 +898,12 @@ final class DartTestSession implements Session {
 
     final stderrBuffer = StringBuffer();
     final stdoutDone = proc.process.stdout
-        .transform(utf8.decoder)
+        .transform(const Utf8Decoder(allowMalformed: true))
         .transform(const LineSplitter())
         .listen(parser.feedLine)
         .asFuture<void>();
     final stderrDone = proc.process.stderr
-        .transform(utf8.decoder)
+        .transform(const Utf8Decoder(allowMalformed: true))
         .listen(stderrBuffer.write)
         .asFuture<void>();
 
@@ -920,7 +922,9 @@ final class DartTestSession implements Session {
     ]);
 
     if (timedOut) {
-      await exitFuture.catchError((Object _) => const <void>[]);
+      await exitFuture
+          .timeout(const Duration(seconds: 2))
+          .catchError((Object _) => const <void>[]);
       clock.stop();
       stopwatch.stop();
       return MutantRunResult(
@@ -1051,12 +1055,12 @@ final class DartTestSession implements Session {
 
       final stderrBuffer = StringBuffer();
       final stdoutDone = proc.process.stdout
-          .transform(utf8.decoder)
+          .transform(const Utf8Decoder(allowMalformed: true))
           .transform(const LineSplitter())
           .listen(parser.feedLine)
           .asFuture<void>();
       final stderrDone = proc.process.stderr
-          .transform(utf8.decoder)
+          .transform(const Utf8Decoder(allowMalformed: true))
           .listen(stderrBuffer.write)
           .asFuture<void>();
 
@@ -1067,8 +1071,8 @@ final class DartTestSession implements Session {
       });
       final exitCode = await proc.process.exitCode;
       timer.cancel();
-      await stdoutDone;
-      await stderrDone;
+      await Future.wait<void>(<Future<void>>[stdoutDone, stderrDone])
+          .timeout(const Duration(seconds: 2), onTimeout: () => const <void>[]);
       stopwatch.stop();
       final totalMs = stopwatch.elapsedMicroseconds / 1000.0;
 

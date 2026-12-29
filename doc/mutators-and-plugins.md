@@ -42,7 +42,7 @@ Disabled by default because they can generate high mutant counts on large litera
 
 Enable them via CLI (`--enable-mutator`) or `mutator.yaml` (`enabledMutators`), or include all mutators programmatically via `collectCandidates(..., includeOptIn: true)`.
 
-> **Note**: When `enabledMutators` is set in `mutator.yaml` or `--enable-mutator` is passed on the CLI, `collectCandidates` treats it as an explicit selection set (minus `excludedMutators`). Include any default mutators you also want to run alongside `ArrayElement` / `ObjectProperty`, or configure opt-in plugins programmatically.
+> **Note**: In CLI runs (`--enable-mutator`) and `mutator.yaml` (`enabledMutators`), named mutators are enabled **in addition to** the default built-in mutators (minus `excludedMutators`). Direct programmatic calls to `collectCandidates(..., enabledMutators: ...)` and `instrument(..., InstrumentOptions(enabledMutators: ...))` treat `enabledMutators` as an explicit allowlist; pass `includeOptIn: true` to add opt-in mutators alongside defaults.
 
 ---
 

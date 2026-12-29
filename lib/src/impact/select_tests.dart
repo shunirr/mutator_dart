@@ -957,10 +957,12 @@ Set<String> _discoverSourceFiles(
   List<String>? exclude,
 ) {
   final includes = <Glob>[
-    for (final pattern in include ?? policy.defaultInclude) Glob(pattern),
+    for (final pattern in include ?? policy.defaultInclude)
+      Glob(pattern, context: p.posix),
   ];
   final excludes = <Glob>[
-    for (final pattern in exclude ?? policy.defaultExclude) Glob(pattern),
+    for (final pattern in <String>[...policy.defaultExclude, ...?exclude])
+      Glob(pattern, context: p.posix),
   ];
   return <String>{
     for (final file in _listDartFiles(root))

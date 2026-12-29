@@ -14,8 +14,8 @@ To close the gaps it finds (write tests, re-check, accept equivalents), use the 
 ## 1. Install
 
 ```sh
-dart pub global activate mutator_dart   # provides the `mutator` executable
-# or add as a dev dependency and run:
+dart pub global activate --source git https://github.com/shunirr/mutator_dart.git   # provides the `mutator` executable
+# or run directly from a local checkout:
 dart run bin/mutator.dart --help
 ```
 
@@ -100,7 +100,7 @@ mutator init-skill [--dir <dir>] [--force]          # copy shipped Agent Skills 
 Run on the diff with the cache kept between runs:
 
 ```yaml
-- run: dart pub global activate mutator_dart
+- run: dart pub global activate --source git https://github.com/shunirr/mutator_dart.git
 - run: mutator --since origin/main --time-budget 600 --reporter json --reporter text
 ```
 

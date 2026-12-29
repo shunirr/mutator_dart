@@ -34,16 +34,18 @@ Because results are cached by **position-independent function scope hash**, **te
 
 ## Installation
 
-Install the `mutator` CLI globally:
+> While `mutator_dart` is unreleased on `pub.dev` (`publish_to: none`), activate it directly from Git or a local clone:
 
 ```sh
-dart pub global activate mutator_dart
+dart pub global activate --source git https://github.com/shunirr/mutator_dart.git
 mutator --help
 ```
 
-Or run directly from a local checkout:
+Or from a local checkout:
 
 ```sh
+dart pub global activate --source path .
+# or run without global activation:
 dart run bin/mutator.dart --help
 ```
 

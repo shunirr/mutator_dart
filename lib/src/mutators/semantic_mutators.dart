@@ -125,6 +125,7 @@ List<Candidate> optionalChaining(AstFrame frame, MutatorContext context) {
   Token? token;
   var replacement = '';
   if (node is PropertyAccess && node.isNullAware) {
+    if (node.isCascaded) return const <Candidate>[];
     token = node.operator;
     replacement = '.';
     final target = node.target;
@@ -136,9 +137,16 @@ List<Candidate> optionalChaining(AstFrame frame, MutatorContext context) {
     token = node.operator;
     replacement = '.';
   } else if (node is IndexExpression && node.isNullAware) {
+    if (node.isCascaded) return const <Candidate>[];
     token = node.question;
   } else if (node is CascadeExpression && node.isNullAware) {
-    final operator = context.source.indexOf('?..', node.target.end);
+    final firstToken = node.cascadeSections.isNotEmpty
+        ? node.cascadeSections.first.beginToken
+        : null;
+    final operator = firstToken != null && firstToken.lexeme == '?..'
+        ? firstToken.offset
+        : context.source.indexOf('?..', node.target.end);
+    if (operator < 0) return const <Candidate>[];
     return <Candidate>[
       _range(frame, 'OptionalChaining', operator, operator + 3, '..'),
     ];
@@ -195,7 +203,9 @@ List<Candidate> _functionValues(
   final block = body is BlockFunctionBody;
   final candidates = <Candidate>[];
   for (final value in parsed) {
-    if (block && value == 'null' && _baseType(returnType) == 'void') continue;
+    if (block && value == 'null' && _isVoidReturn(returnType, isAsync)) {
+      continue;
+    }
     if (original != null && _sameExpression(original, value)) continue;
     final replacement = block ? '{ return $value; }' : value;
     final candidate = Candidate(
@@ -258,6 +268,23 @@ String _baseType(TypeAnnotation type) {
   return type.toSource().replaceAll('?', '').trim();
 }
 
+bool _isVoidReturn(TypeAnnotation type, bool isAsync) {
+  if (_baseType(type) == 'void') {
+    return true;
+  }
+  if (isAsync && type is NamedType) {
+    final name = type.name.lexeme;
+    final args = type.typeArguments?.arguments;
+    if ((name == 'Future' || name == 'FutureOr') &&
+        args != null &&
+        args.length == 1 &&
+        _baseType(args.first) == 'void') {
+      return true;
+    }
+  }
+  return false;
+}
+
 List<String> _valuesForType(TypeAnnotation type, MutatorContext context) {
   if (type is! NamedType) return const <String>[];
   final name = type.name.lexeme;
@@ -273,7 +300,9 @@ List<String> _valuesForType(TypeAnnotation type, MutatorContext context) {
     'List' || 'Iterable' => <String>[
       args.isEmpty ? '[]' : '<${args.first.toSource()}>[]',
     ],
-    'Set' => <String>[args.isEmpty ? '{}' : '<${args.first.toSource()}>{}'],
+    'Set' => <String>[
+      args.isEmpty ? '<dynamic>{}' : '<${args.first.toSource()}>{}',
+    ],
     'Map' => <String>[
       args.length < 2
           ? '{}'

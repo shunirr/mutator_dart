@@ -451,7 +451,7 @@ void main() {
       });
       expect(result.staticKeys, <String>{'k2'});
       expect(result.staticByFile, <String, Set<String>>{
-        'lib/b.dart': <String>{'k2'},
+        'test/a_test.dart': <String>{'k2'},
       });
       expect(result.infected, <String, List<String>>{
         'k1': <String>['test/a_test.dart#pass'],
@@ -874,6 +874,16 @@ void main() {
         }
         expect(prepareKernelSource(source), source);
       }, maxExamples: 40);
+    });
+
+    test('prepareKernelSource does not inject import into part of files', () {
+      final instrumented = instrument(
+        'lib/part.dart',
+        "part of 'main.dart';\nint f(int x) => x + 1;\n",
+      );
+      final prepared = prepareKernelSource(instrumented.code);
+      expect(prepared, isNot(contains('_mutator_runtime/runtime.dart')));
+      expect(prepared, contains("part of 'main.dart';"));
     });
   });
 }

@@ -40,7 +40,7 @@ void main() {
       );
       expect(text, contains('  test/b_test.dart\n    Error: boom on import'));
       expect(text, contains('hint: '));
-      expect(text, contains('testTimeout'));
+      expect(text, contains('--max-workers 1'));
       expect(text, endsWith(baselineHint));
       expect(BASELINE_HINT, equals(baselineHint));
     });

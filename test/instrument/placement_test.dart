@@ -497,5 +497,24 @@ void main() {
         );
       }
     });
+
+    test('allows statement placement inside Dart 3 switch pattern cases', () {
+      const source = '''
+int f(Object x) {
+  switch (x) {
+    case int():
+      return x + 1;
+    default:
+      return 0;
+  }
+}
+''';
+      final returnStmt = _frameFor(
+        source,
+        (AstNode node) => node is ReturnStatement,
+      );
+      expect(findPlacement(returnStmt)?.kind, PlacementKind.statement);
+      expect(findPlacement(returnStmt)?.frame.node, isA<ReturnStatement>());
+    });
   });
 }

@@ -4,7 +4,8 @@ import 'dart:io';
 import 'package:mutator_dart/src/cli/run.dart';
 import 'package:mutator_dart/src/core/ci_shard.dart' as ci;
 import 'package:mutator_dart/src/core/types.dart';
-import 'package:mutator_dart/src/policy/config.dart' show Shard, TypecheckMode;
+import 'package:mutator_dart/src/policy/config.dart'
+    show RunnerKind, Shard, TypecheckMode;
 import 'package:mutator_dart/src/policy/gate.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
@@ -1046,5 +1047,69 @@ json.dump(out, sys.stdout)
         expect(formatted, contains('skipped: 3 (z-rule 2, a-rule 1)'));
       },
     );
+
+    test('runMutation populates Report.extras and expands enabledMutators additively', () async {
+      final dir = Directory.systemTemp.createTempSync('mutator_additive_');
+      addTearDown(() {
+        if (dir.existsSync()) {
+          dir.deleteSync(recursive: true);
+        }
+      });
+      final root = dir.resolveSymbolicLinksSync();
+      File(p.join(root, 'pubspec.yaml')).writeAsStringSync('''
+name: sample_pkg
+environment:
+  sdk: ^3.13.0
+dev_dependencies:
+  test: any
+''');
+      File(p.join(root, '.dart_tool', 'package_config.json'))
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync(
+          File(
+            p.join(Directory.current.path, '.dart_tool', 'package_config.json'),
+          ).readAsStringSync(),
+        );
+      File(p.join(root, 'lib', 'sample.dart'))
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync('''
+int sumList(int x) {
+  final xs = <int>[x, 2];
+  return xs.first + 1;
+}
+''');
+      File(p.join(root, 'test', 'sample_test.dart'))
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync('''
+// ignore_for_file: avoid_relative_lib_imports
+
+import 'package:test/test.dart';
+
+import '../lib/sample.dart';
+
+void main() {
+  test('sumList adds one', () {
+    expect(sumList(3), 4);
+  });
+}
+''');
+      final report = await runMutation(
+        RunOptions(
+          root: root,
+          runner: RunnerKind.dartKernel,
+          enabledMutators: const <String>['ArrayElement'],
+          typecheck: TypecheckMode.disabled,
+          concurrency: 1,
+        ),
+      );
+      final mutators = <String>{
+        for (final entry in report.entries) entry.mutant.mutator,
+      };
+      expect(mutators, contains('ArrayElement'));
+      expect(mutators, contains('ArithmeticOperator'));
+      expect(report.extras, isNotNull);
+      expect(report.extras!.comparison, equals('unavailable'));
+      expect(report.extras!.estimate, isNotNull);
+    }, timeout: const Timeout(Duration(seconds: 60)));
   });
 }

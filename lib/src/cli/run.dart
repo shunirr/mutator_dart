@@ -8,6 +8,7 @@ import 'dart:math' as math;
 
 import 'package:glob/glob.dart';
 import 'package:path/path.dart' as p;
+import 'package:yaml/yaml.dart';
 
 import '../ast/callgraph.dart'
     show CallGraphSource, buildCallGraph, relatedScopes;
@@ -25,8 +26,7 @@ import '../core/plan.dart' show plan, toResult;
 import '../core/runner_contract.dart';
 import '../core/sample.dart' show estimatedCost, orderByCost, selectPerLine;
 import '../core/types.dart';
-import '../exec/checkpoint.dart'
-    show CheckpointStore, JsonlCheckpoint, SqliteCheckpoint;
+import '../exec/checkpoint.dart' show CheckpointStore, openCheckpoint;
 import '../exec/estimate.dart'
     show RunEstimate, estimateWork, formatDuration, remainingMs;
 import '../exec/shard_scheduler.dart' show ShardedJob, runSharded, splitByFile;
@@ -35,21 +35,24 @@ import '../exec/timeout_retry.dart'
     show RetryCounts, TimeoutRetries, runWithTimeoutRetry;
 import '../git/git_client.dart' show changedFiles;
 import '../impact/select_tests.dart' show SelectionReport, selectTestsSince;
-import '../impact/since.dart' show changesSince, diffTouched, sinceFocus;
+import '../impact/since.dart'
+    show changesSince, diffTouched, sinceFocus, skippedInDiff, uncollectedTests;
 import '../impact/test_impact.dart';
 import '../instrument/instrument.dart';
+import '../mutators/registry.dart' show builtinMutators, optInMutators;
 import '../policy/accepted.dart'
     show AcceptanceResult, applyAcceptance, staleJudge;
 import '../policy/config.dart';
 import '../policy/critical.dart' show criticalMutants;
-import '../policy/gate.dart';
+import '../policy/gate.dart' hide RetryCounts;
+import '../policy/gate.dart' as gate show RetryCounts;
 import '../policy/kill_matrix.dart'
     show KillMatrixAnalysis, MatrixRow, analyzeKillMatrix;
 import '../policy/options.dart' show ResolvedOptions;
 import '../policy/status.dart' as status_policy;
 import '../report/baseline_report.dart'
     show formatBaselineFailure, portablePaths;
-import '../report/text_report.dart' show SelectionReason, TestChanges, oneLine;
+import '../report/text_report.dart' show oneLine;
 import '../runner/dart_test_session.dart';
 import '../runner/external_adapter.dart';
 import '../runner/kernel_session.dart';
@@ -247,14 +250,20 @@ Future<_Setup> _resolveSetup(
   final ignorers = <MutantIgnorer>[
     for (final plugin in plugins) ...?plugin.ignorers,
   ];
+  final expandedEnabledMutators = (options.enabledMutators?.isNotEmpty ?? false)
+      ? <String>{
+          for (final name in builtinMutators.keys)
+            if (!optInMutators.contains(name)) name,
+          for (final definition in customMutators) definition.name,
+          ...options.enabledMutators!,
+        }.toList()
+      : null;
   final instrumentOptions = InstrumentOptions(
     weak: options.weakMutation == false ? false : null,
     subsumeCoarse: options.skipSubsumed ? true : null,
     skipHangs: options.skipHangs ? true : null,
     minimalRelational: options.minimalRelational ? true : null,
-    enabledMutators: (options.enabledMutators?.isNotEmpty ?? false)
-        ? options.enabledMutators
-        : null,
+    enabledMutators: expandedEnabledMutators,
     arid: arid,
     mutators: customMutators.isEmpty ? null : customMutators,
     ignorers: ignorers.isEmpty ? null : ignorers,
@@ -470,6 +479,7 @@ Future<Session> _createSession(
         maxHeapMb: options.maxHeapMb,
         earlyExit: !options.killMatrix,
         killMatrix: options.killMatrix,
+        recordActiveProcesses: true,
       );
     case RunnerKind.dartKernel:
       return KernelIsolateSession(
@@ -524,18 +534,48 @@ List<String>? _envExternalCommand() {
   return trimmed.split(RegExp(r'\s+'));
 }
 
+String? _readPackageName(String root) {
+  final file = File(p.join(root, 'pubspec.yaml'));
+  if (!file.existsSync()) {
+    return null;
+  }
+  try {
+    final doc = loadYaml(file.readAsStringSync());
+    if (doc is YamlMap) {
+      final name = doc['name'];
+      if (name is String && name.isNotEmpty) {
+        return name;
+      }
+    }
+  } on Object {
+    return null;
+  }
+  return null;
+}
+
 String? Function(String from, String specifier) _importResolver(
   List<String> files, {
+  String? root,
+  String? packageName,
   bool onDisk = false,
 }) {
   final known = <String, String>{
     for (final file in files) p.normalize(file): file,
   };
+  final packagePrefix =
+      root != null && packageName != null && packageName.isNotEmpty
+      ? 'package:$packageName/'
+      : null;
   return (String from, String specifier) {
-    if (!specifier.startsWith('.')) {
+    final String base;
+    if (packagePrefix != null && specifier.startsWith(packagePrefix)) {
+      final rest = specifier.substring(packagePrefix.length);
+      base = p.normalize(p.join(root!, 'lib', rest));
+    } else if (specifier.contains(':')) {
       return null;
+    } else {
+      base = p.normalize(p.join(p.dirname(from), specifier));
     }
-    final base = p.normalize(p.join(p.dirname(from), specifier));
     final candidates = <String>[
       base,
       if (!base.endsWith('.dart')) '$base.dart',
@@ -1002,20 +1042,23 @@ final class _TypecheckState {
     for (final mutant in toCheck) {
       _waiters.putIfAbsent(mutant.key, Completer<_TypecheckVerdict?>.new);
     }
-    if (toCheck.isNotEmpty) {
-      final engine = _ensureEngine;
-      await engine.check(
-        toCheck,
-        onBatch: (List<Mutant> batch) {
-          _mergeEngine(engine);
-          for (final mutant in batch) {
-            _complete(mutant.key, verdictOf(mutant.key));
-          }
-        },
-      );
-    }
-    for (final mutant in mutants) {
-      _complete(mutant.key, verdictOf(mutant.key));
+    try {
+      if (toCheck.isNotEmpty) {
+        final engine = _ensureEngine;
+        await engine.check(
+          toCheck,
+          onBatch: (List<Mutant> batch) {
+            _mergeEngine(engine);
+            for (final mutant in batch) {
+              _complete(mutant.key, verdictOf(mutant.key));
+            }
+          },
+        );
+      }
+    } finally {
+      for (final mutant in mutants) {
+        _complete(mutant.key, verdictOf(mutant.key));
+      }
     }
   }
 
@@ -1058,15 +1101,31 @@ final class _ShardedEntry implements ShardedJob {
   final List<List<String>> shards;
 }
 
+Future<void> _guardBackground(Future<void> future) {
+  Object? caught;
+  StackTrace? caughtTrace;
+  final done = future.catchError((Object error, StackTrace stackTrace) {
+    caught = error;
+    caughtTrace = stackTrace;
+  });
+  return done.then((_) {
+    if (caught != null) {
+      Error.throwWithStackTrace(caught!, caughtTrace!);
+    }
+  });
+}
+
 final class _ExecuteResult {
   _ExecuteResult({
     required this.executed,
+    required this.workers,
     required this.timeoutRetries,
     required this.runtimeErrorRetries,
     required this.estimate,
   });
 
   final int executed;
+  final int workers;
   final TimeoutRetries timeoutRetries;
   final TimeoutRetries runtimeErrorRetries;
   final RunEstimate estimate;
@@ -1337,6 +1396,7 @@ Future<_ExecuteResult> _executeJobs({
   }
   return _ExecuteResult(
     executed: executed,
+    workers: workers.length,
     timeoutRetries: retries.timeout,
     runtimeErrorRetries: retries.runtimeError,
     estimate: estimate.estimate,
@@ -1507,13 +1567,19 @@ Future<Report> runMutation(RunOptions options) async {
         env: _parseStringListMap(reusable?.extra['env']),
       ),
     );
+    final packageName = _readPackageName(root);
+    final importResolve = _importResolver(
+      setup.files,
+      root: root,
+      packageName: packageName,
+    );
     final dryPlan = planDryRun(
       root: root,
       previous: previous,
       valid: valid,
       testFiles: initialTestFiles,
       sources: sources,
-      resolve: _importResolver(setup.files),
+      resolve: importResolve,
       owns: owns,
     );
     final collectFiles = (dryPlan.all || options.fullDryRun)
@@ -1556,7 +1622,9 @@ Future<Report> runMutation(RunOptions options) async {
               mutant,
         ];
         if (earlyMutants.isNotEmpty) {
-          earlyFuture = typecheckState.checkMutants(earlyMutants);
+          earlyFuture = _guardBackground(
+            typecheckState.checkMutants(earlyMutants),
+          );
         }
       }
     }
@@ -1613,9 +1681,7 @@ Future<Report> runMutation(RunOptions options) async {
         toolVersion: SNAPSHOT_VERSION,
         envHash: envHash,
         related: options.callGraph
-            ? relatedScopes(
-                buildCallGraph(graphSources, _importResolver(setup.files)),
-              )
+            ? relatedScopes(buildCallGraph(graphSources, importResolve))
             : null,
         affected: dryPlan.all
             ? null
@@ -1778,12 +1844,11 @@ Future<Report> runMutation(RunOptions options) async {
           _sortedEntries(finalTestFiles),
         ]),
       );
-      final checkpointPath = '$snapshotPath.resume.sqlite';
-      try {
-        checkpoint = SqliteCheckpoint(checkpointPath, inputs);
-      } on Object {
-        checkpoint = JsonlCheckpoint(checkpointPath, inputs);
-      }
+      checkpoint = openCheckpoint(
+        '$snapshotPath.resume.sqlite',
+        '$snapshotPath.resume.jsonl',
+        inputs,
+      );
       jobs = checkpoint.restore(jobs, tally, killMatrix: options.killMatrix);
     }
     final resumed = jobCountBeforeCheckpoint - jobs.length;
@@ -1810,11 +1875,13 @@ Future<Report> runMutation(RunOptions options) async {
       }
       jobs = remaining;
       streamedState = typecheckState;
-      streamedFuture = typecheckState.startStreamed(
-        _dedupeMutants(<Mutant>[
-          for (final job in jobs) job.entry.mutant,
-          ...undecided,
-        ]),
+      streamedFuture = _guardBackground(
+        typecheckState.startStreamed(
+          _dedupeMutants(<Mutant>[
+            for (final job in jobs) job.entry.mutant,
+            ...undecided,
+          ]),
+        ),
       );
     }
     final decidedNotes = <String>[
@@ -1976,10 +2043,25 @@ Future<Report> runMutation(RunOptions options) async {
     }
     writeSnapshot(snapshotPath, snapshot, root);
     if ((options.snapshotPath == null || options.snapshotPath!.isEmpty) &&
-        coreShard == null) {
+        coreShard == null &&
+        !options.sharedCache &&
+        (options.include == null || options.include!.isEmpty) &&
+        (options.exclude == null || options.exclude!.isEmpty)) {
       publishSnapshot(snapshotPath, p.join(root, '.mutator', 'snapshot.json'));
     }
     checkpoint?.finish();
+
+    final sinceChanged = options.since == null
+        ? const <String>[]
+        : changedFiles(root, options.since!, untracked: true);
+    final uncollected = options.since == null
+        ? const <String>[]
+        : uncollectedTests(sinceChanged, <String>{
+            for (final file in finalTestFiles.keys) file,
+          });
+    final skippedInDiffList = lines == null
+        ? const <SkippedTest>[]
+        : skippedInDiff(root, lines);
 
     final accepted = <String, String>{
       if (options.accepted != null)
@@ -2028,6 +2110,55 @@ Future<Report> runMutation(RunOptions options) async {
     final reportScore = status_policy.score(
       scoreEntries.map((ReportEntry entry) => entry.status),
     );
+    final reportExtras = ReportExtras(
+      timeoutRetries: executeResult.timeoutRetries.retried > 0
+          ? gate.RetryCounts(
+              retried: executeResult.timeoutRetries.retried,
+              confirmed: executeResult.timeoutRetries.confirmed,
+            )
+          : null,
+      runtimeErrorRetries: executeResult.runtimeErrorRetries.retried > 0
+          ? gate.RetryCounts(
+              retried: executeResult.runtimeErrorRetries.retried,
+              confirmed: executeResult.runtimeErrorRetries.confirmed,
+            )
+          : null,
+      uncollectedTests: uncollected.isEmpty ? null : uncollected,
+      skippedTests: skippedInDiffList.isEmpty ? null : skippedInDiffList,
+      acceptance: acceptance == null
+          ? null
+          : AcceptanceSummary(
+              killed: acceptance.killed,
+              stale: acceptance.stale,
+              compileError: acceptance.compileError,
+            ),
+      selectionReasons: diffFiles == null || selectionReasons.isEmpty
+          ? null
+          : selectionReasons,
+      regressions: review.regressions.isEmpty
+          ? null
+          : <RegressionInfo>[
+              for (final r in review.regressions)
+                RegressionInfo(
+                  key: r.key,
+                  status: r.status.wireName,
+                  previousKillers: r.previousKillers,
+                  previousFiles: r.previousFiles,
+                ),
+            ],
+      testChanges: testChanges,
+      comparison: comparisonAvailable
+          ? (comparisonReplaced ? 'replaced' : 'available')
+          : 'unavailable',
+      estimate: jobCountBeforeCheckpoint == 0
+          ? null
+          : RunEstimateInfo(
+              durationMs: executeResult.estimate.durationMs,
+              workers: executeResult.workers,
+              mutants: jobCountBeforeCheckpoint,
+              historySamples: executeResult.estimate.historySamples,
+            ),
+    );
     return Report(
       shard: policyShard,
       entries: finalEntries,
@@ -2042,6 +2173,7 @@ Future<Report> runMutation(RunOptions options) async {
       ),
       criticalMutants: critical.isEmpty ? null : critical,
       killMatrix: killMatrix,
+      extras: reportExtras,
     );
   } finally {
     if (earlyFuture != null) {

@@ -465,8 +465,16 @@ TypecheckCache? storeTypechecks(
   Map<String, String> equivalent, [
   TypecheckCache? previous,
 ]) {
-  final portable = portableTypeInputs(root, inputs);
-  final results = <String, TypecheckCacheEntry>{...?previous?.results};
+  final validPrevious =
+      previous != null &&
+      previous.fingerprint == typeInputHash(root, previous.inputs);
+  final portable = portableTypeInputs(root, <TypecheckInputs>[
+    if (validPrevious) previous.inputs,
+    ...inputs,
+  ]);
+  final results = <String, TypecheckCacheEntry>{
+    if (validPrevious) ...previous.results,
+  };
   final sources = <String, String>{};
   for (final mutant in mutants) {
     final source =

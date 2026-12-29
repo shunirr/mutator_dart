@@ -7,7 +7,6 @@ import 'package:mutator_dart/src/policy/config.dart';
 import 'package:mutator_dart/src/policy/gate.dart';
 import 'package:mutator_dart/src/policy/kill_matrix.dart';
 import 'package:mutator_dart/src/report/mte_report.dart';
-import 'package:mutator_dart/src/report/text_report.dart';
 import 'package:test/test.dart';
 
 const Set<String> _mteStatuses = <String>{

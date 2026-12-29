@@ -1,7 +1,5 @@
 // Text summary and GitHub Actions annotations for mutation reports.
 
-import 'package:meta/meta.dart';
-
 import '../core/paths.dart';
 import '../core/types.dart';
 import '../policy/accepted.dart';
@@ -11,201 +9,23 @@ import '../policy/gate.dart';
 import '../policy/kill_matrix.dart';
 import '../policy/status.dart';
 
-/// Where the tests stopped short of an undetected mutant, in the order a
-/// fault must pass: reach, infect, reveal.
-enum Gap {
-  notDetected('notDetected'),
-  notInfected('notInfected'),
-  notReached('notReached');
-
-  const Gap(this.wireName);
-
-  final String wireName;
-}
-
-/// A skipped or todo test on changed lines of a test file.
-@immutable
-final class SkippedTest {
-  const SkippedTest({
-    required this.file,
-    required this.line,
-    required this.text,
-  });
-
-  final String file;
-  final int line;
-  final String text;
-}
-
-/// A test whose child process runs project files.
-@immutable
-final class ChildProcessTest {
-  const ChildProcessTest({
-    required this.test,
-    required this.command,
-    required this.entries,
-  });
-
-  final String test;
-  final String command;
-  final List<String> entries;
-}
-
-/// Retry counters for timeouts or runtime errors.
-@immutable
-final class RetryCounts {
-  const RetryCounts({required this.retried, required this.confirmed});
-
-  final int retried;
-  final int confirmed;
-}
-
-/// Accepted-mutant maintenance lists recorded by the run.
-@immutable
-final class AcceptanceSummary {
-  const AcceptanceSummary({
-    required this.killed,
-    required this.stale,
-    required this.compileError,
-  });
-
-  final List<String> killed;
-  final List<String> stale;
-  final List<String> compileError;
-
-  Map<String, Object?> toJson() => <String, Object?>{
-    'killed': killed,
-    'stale': stale,
-    'compileError': compileError,
-  };
-}
-
-/// Why a mutant was selected for a changed test.
-@immutable
-final class SelectionReason {
-  const SelectionReason({
-    required this.key,
-    this.reason = 'changedTest',
-    required this.tests,
-  });
-
-  final String key;
-  final String reason;
-  final List<String> tests;
-
-  Map<String, Object?> toJson() => <String, Object?>{
-    'key': key,
-    'reason': reason,
-    'tests': tests,
-  };
-}
-
-/// Test ids added, changed, or removed between runs.
-@immutable
-final class TestChanges {
-  const TestChanges({
-    required this.added,
-    required this.changed,
-    required this.removed,
-  });
-
-  final List<String> added;
-  final List<String> changed;
-  final List<String> removed;
-
-  Map<String, Object?> toJson() => <String, Object?>{
-    'added': added,
-    'changed': changed,
-    'removed': removed,
-  };
-}
-
-/// Previously killed mutant in unchanged code that is undetected now.
-@immutable
-final class RegressionInfo {
-  const RegressionInfo({
-    required this.key,
-    required this.status,
-    required this.previousKillers,
-    this.previousFiles,
-  });
-
-  final String key;
-  final String status;
-  final List<String> previousKillers;
-  final List<String>? previousFiles;
-
-  Map<String, Object?> toJson() => <String, Object?>{
-    'key': key,
-    'status': status,
-    'previousKillers': previousKillers,
-    if (previousFiles != null) 'previousFiles': previousFiles,
-  };
-}
-
-/// Estimate made before mutant execution.
-@immutable
-final class RunEstimateInfo {
-  const RunEstimateInfo({
-    required this.durationMs,
-    required this.workers,
-    required this.mutants,
-    required this.historySamples,
-  });
-
-  final double durationMs;
-  final int workers;
-  final int mutants;
-  final int historySamples;
-
-  Map<String, Object?> toJson() => <String, Object?>{
-    'durationMs': durationMs,
-    'workers': workers,
-    'mutants': mutants,
-    'historySamples': historySamples,
-  };
-}
-
-/// Optional report metadata not carried by the core [Report] record yet.
-@immutable
-final class ReportExtras {
-  const ReportExtras({
-    this.timeoutRetries,
-    this.runtimeErrorRetries,
-    this.uncollectedTests,
-    this.noCoverage = false,
-    this.skippedTests,
-    this.acceptance,
-    this.selectionOnly = false,
-    this.unknownKeys,
-    this.childProcessTests,
-    this.selectionReasons,
-    this.regressions,
-    this.testChanges,
-    this.comparison = 'unavailable',
-    this.estimate,
-  });
-
-  final RetryCounts? timeoutRetries;
-  final RetryCounts? runtimeErrorRetries;
-  final List<String>? uncollectedTests;
-  final bool noCoverage;
-  final List<SkippedTest>? skippedTests;
-  final AcceptanceSummary? acceptance;
-  final bool selectionOnly;
-  final List<String>? unknownKeys;
-  final List<ChildProcessTest>? childProcessTests;
-  final List<SelectionReason>? selectionReasons;
-  final List<RegressionInfo>? regressions;
-  final TestChanges? testChanges;
-  final String comparison;
-  final RunEstimateInfo? estimate;
-}
+export '../policy/gate.dart'
+    show
+        AcceptanceSummary,
+        ChildProcessTest,
+        Gap,
+        RegressionInfo,
+        ReportExtras,
+        RetryCounts,
+        RunEstimateInfo,
+        SelectionReason,
+        SkippedTest,
+        TestChanges;
 
 const int _maxListed = 20;
 
 const String _noCoverageMessage =
-    'the tests ran but reached no mutant: check that `include` matches the code they run (with Playwright: the Vite plugin and the fixture import), rather than writing tests';
+    'the tests ran but reached no mutant: check that `include` matches the code the tests import and execute, rather than writing tests';
 
 /// Alias matching upstream `NO_COVERAGE_MESSAGE`.
 // ignore: constant_identifier_names

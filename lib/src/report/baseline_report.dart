@@ -15,9 +15,9 @@ final RegExp _ansi = RegExp('\u001b\\[[0-9;]*m');
 
 /// Hint appended to baseline failures.
 const String baselineHint =
-    'hint: if the tests pass on their own, timing-sensitive tests (async waits such as Testing Library findBy*/waitFor) '
-    'can time out under instrumentation and parallel load: try --concurrency 1, or point --config at a mutator-only test config '
-    'that raises testTimeout and the async util timeouts (set NODE_DEBUG=mutator for more detail).';
+    'hint: if the tests pass on their own, timing-sensitive async tests '
+    'can time out under instrumentation and parallel load: try --concurrency 1 or --max-workers 1, '
+    'or run with --runner dart-kernel to reduce subprocess startup overhead.';
 
 /// Alias matching upstream `BASELINE_HINT`.
 // ignore: constant_identifier_names

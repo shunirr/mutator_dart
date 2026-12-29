@@ -12,6 +12,8 @@ exclude:
   - '**/.mutator/**'
   - '**/*.tmp.dart'
 concurrency: 8
+# CI self-hosting gate: keep the fast ArithmeticOperator + UnaryOperator subset
+# enabled on critical core files so self-hosting stays within CI time budgets.
 excludedMutators:
   - ArrowFunction
   - ArrayDeclaration

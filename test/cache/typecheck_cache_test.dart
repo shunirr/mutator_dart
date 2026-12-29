@@ -877,5 +877,52 @@ void main() {
       expect(cache.inputs.searches, isEmpty);
       expect(cache.results, isEmpty);
     });
+
+    test(
+      'storeTypechecks drops invalid previous cache and merges valid inputs',
+      () {
+        final dir = _tempDir('mutator_store_tc_');
+        File(p.join(dir.path, 'a.dart')).writeAsStringSync('int a = 1;');
+        File(p.join(dir.path, 'b.dart')).writeAsStringSync('int b = 2;');
+        final inputsA = _inputs(files: <String>['a.dart']);
+        final inputsB = _inputs(files: <String>['b.dart']);
+
+        final stale = TypecheckCache(
+          inputs: inputsA,
+          fingerprint: 'wrong-fingerprint',
+          results: <String, TypecheckCacheEntry>{
+            'old': const TypecheckCacheEntry(source: 's', error: 'err'),
+          },
+        );
+        final dropped = storeTypechecks(
+          dir.path,
+          <TypecheckInputs>[inputsB],
+          const <Mutant>[],
+          const <String, String>{},
+          const <String, String>{},
+          stale,
+        )!;
+        expect(dropped.results, isEmpty);
+        expect(dropped.inputs.files, equals(<String>['b.dart']));
+
+        final validPrev = storeTypechecks(
+          dir.path,
+          <TypecheckInputs>[inputsA],
+          <Mutant>[_mutant('k1', 'a.dart')],
+          const <String, String>{'k1': 'err1'},
+          const <String, String>{},
+        )!;
+        final merged = storeTypechecks(
+          dir.path,
+          <TypecheckInputs>[inputsB],
+          <Mutant>[_mutant('k2', 'b.dart')],
+          const <String, String>{},
+          const <String, String>{},
+          validPrev,
+        )!;
+        expect(merged.results.keys, containsAll(<String>['k1', 'k2']));
+        expect(merged.inputs.files, equals(<String>['a.dart', 'b.dart']));
+      },
+    );
   });
 }

@@ -7,7 +7,6 @@ import 'package:analyzer/dart/ast/ast.dart';
 
 import '../ast/facts.dart';
 import '../ast/scope_tracker.dart';
-import '../ast/walker.dart';
 import '../core/arid.dart';
 import '../core/disable.dart';
 import '../core/hash.dart';
@@ -93,26 +92,11 @@ InstrumentResult instrument(
     comments,
     (int offset) => position(starts, offset).line,
   );
-  final criticalLinesForUnit = criticalLines(
+  final criticalRanges = criticalDeclarationRanges(
+    unit,
     comments,
     (int offset) => position(starts, offset).line,
   );
-  final criticalRanges = <Range>[];
-  walkDartAst(unit, (AstFrame frame) {
-    final node = frame.node;
-    if (node is FunctionDeclaration ||
-        node is MethodDeclaration ||
-        node is ConstructorDeclaration ||
-        node is ClassDeclaration ||
-        node is MixinDeclaration ||
-        node is EnumDeclaration) {
-      final line = position(starts, node.offset).line;
-      if (criticalLinesForUnit.remove(line)) {
-        criticalRanges.add(Range(start: node.offset, end: node.end));
-      }
-    }
-    return true;
-  });
   final ignore = createIgnoreCheck(opts.ignorers ?? const [], file, source);
   final arid = createAridCheck(source, options: opts.arid);
   final loopHelpers = opts.skipHangs == true

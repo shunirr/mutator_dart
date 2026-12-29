@@ -66,8 +66,8 @@ Default `exclude` patterns (from `defaultExclude` in [config.dart](../lib/src/po
 | `skipSubsumed` | `--[no-]skip-subsumed` | `false` | Skip coarse removal mutants (statement, block, literal, body removals) that contain a finer mutant inside them. |
 | `mutantsPerLine` | `--mutants-per-line <n>` | `null` | Run at most `n` mutants per source line (most productive mutators first); remaining mutants stay `Pending`. |
 | `excludedMutators` | `--exclude-mutator <name>` | `[]` | Built-in or custom mutator names to skip. |
-| `enabledMutators` | `--enable-mutator <name>` | `null` | Explicit mutator allowlist (used e.g. to enable opt-in mutators `ArrayElement`, `ObjectProperty`; when set, only the named mutators minus `excludedMutators` run). |
-| `plugins` | `--plugin <module>` | `[]` | Plugin module identifiers stored in config/CLI options (in Dart, programmatic `MutatorPlugin` instances are passed to `RunOptions.plugins`). |
+| `enabledMutators` | `--enable-mutator <name>` | `null` | Additional mutators to enable on top of the default built-ins (used e.g. to enable opt-in mutators `ArrayElement`, `ObjectProperty`), minus `excludedMutators`. |
+| `plugins` | `--plugin <module>` | `[]` | Reserved for plugin module identifiers. The CLI does not dynamically load plugins yet (passing `--plugin` or configuring `plugins` is rejected with an error); pass `MutatorPlugin` instances via `RunOptions.plugins` in Dart code instead. |
 | `killMatrix` | `--[no-]kill-matrix` | `false` | Run every covering test for each mutant without early exit, and report tests with zero kills or subsumed/duplicate kills. |
 
 ### Reporters & Quality Gates

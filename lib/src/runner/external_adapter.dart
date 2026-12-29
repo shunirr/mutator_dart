@@ -5,6 +5,7 @@
 // JSON frame to stdin, reads one JSON frame from stdout, and rejects anything
 // that does not match the requested protocol, operation, inventory, or ID set.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -565,6 +566,7 @@ final class ExternalAdapterSession implements Session {
   List<AdapterSite> _sites = const <AdapterSite>[];
   List<Mutant> _mutants = const <Mutant>[];
   Map<String, AdapterSite> _sitesById = const <String, AdapterSite>{};
+  final Set<Process> _activeProcesses = <Process>{};
   bool _initialized = false;
   bool _closed = false;
 
@@ -662,8 +664,8 @@ final class ExternalAdapterSession implements Session {
       hash: cyrb53('$scopeId\u0000${site.operator}'),
       range: const Range(start: 0, end: 0),
       location: Location(
-        start: Position(line: site.scopeStart, column: 1),
-        end: Position(line: site.scopeEnd, column: 1),
+        start: Position(line: site.scopeStart, column: 0),
+        end: Position(line: site.scopeEnd, column: 0),
       ),
     );
     return Mutant(
@@ -672,8 +674,8 @@ final class ExternalAdapterSession implements Session {
       mutator: site.operator,
       range: const Range(start: 0, end: 0),
       location: Location(
-        start: Position(line: site.line, column: 1),
-        end: Position(line: site.end, column: 1),
+        start: Position(line: site.line, column: 0),
+        end: Position(line: site.end, column: 0),
       ),
       original: '',
       replacement: '',
@@ -683,8 +685,12 @@ final class ExternalAdapterSession implements Session {
 
   Future<Map<String, Object?>> _request(
     String op,
-    Map<String, Object?> payload,
-  ) async {
+    Map<String, Object?> payload, {
+    double? timeoutMs,
+  }) async {
+    if (_closed) {
+      throw StateError('ExternalAdapterSession is closed');
+    }
     final frame = <String, Object?>{
       'protocol': adapterProtocolVersion,
       'op': op,
@@ -706,8 +712,21 @@ final class ExternalAdapterSession implements Session {
         op: op,
       );
     }
-    final stdoutFuture = process.stdout.transform(utf8.decoder).join();
-    final stderrFuture = process.stderr.transform(utf8.decoder).join();
+    _activeProcesses.add(process);
+    var timedOut = false;
+    Timer? timer;
+    if (timeoutMs != null && timeoutMs.isFinite && timeoutMs > 0) {
+      timer = Timer(Duration(milliseconds: timeoutMs.ceil()), () {
+        timedOut = true;
+        process.kill(ProcessSignal.sigkill);
+      });
+    }
+    final stdoutFuture = process.stdout
+        .transform(const Utf8Decoder(allowMalformed: true))
+        .join();
+    final stderrFuture = process.stderr
+        .transform(const Utf8Decoder(allowMalformed: true))
+        .join();
     try {
       process.stdin.write(jsonEncode(frame));
       await process.stdin.close();
@@ -715,8 +734,13 @@ final class ExternalAdapterSession implements Session {
       // The adapter may exit before reading stdin; exit status reports it.
     }
     final exitCode = await process.exitCode;
+    timer?.cancel();
+    _activeProcesses.remove(process);
     final stdoutText = await stdoutFuture;
     final stderrText = await stderrFuture;
+    if (timedOut) {
+      throw const _AdapterTimeoutException();
+    }
     if (exitCode != 0) {
       final detail = stderrText.trim();
       throw ExternalAdapterException(
@@ -835,14 +859,24 @@ final class ExternalAdapterSession implements Session {
       );
     }
     final stopwatch = Stopwatch()..start();
-    final frame = await _request('execute', <String, Object?>{
-      'workDir': _workDir,
-      'jobs': _jobs,
-      'ids': <String>[key],
-      'inventory': <Map<String, Object?>>[
-        for (final site in _sites) site.toJson(),
-      ],
-    });
+    final Map<String, Object?> frame;
+    try {
+      frame = await _request('execute', <String, Object?>{
+        'workDir': _workDir,
+        'jobs': _jobs,
+        'ids': <String>[key],
+        'inventory': <Map<String, Object?>>[
+          for (final site in _sites) site.toJson(),
+        ],
+      }, timeoutMs: options.timeoutMs);
+    } on _AdapterTimeoutException {
+      return MutantRunResult(
+        status: MutantStatus.timeout,
+        killedBy: const <String>[],
+        durationMs: stopwatch.elapsedMicroseconds / 1000.0,
+        timeoutCause: TimeoutCause.time,
+      );
+    }
     final outcomes = verifyExecutionRecords(
       inventory: _sites,
       requestedIds: <String>[key],
@@ -890,6 +924,10 @@ final class ExternalAdapterSession implements Session {
       return;
     }
     _closed = true;
+    for (final process in _activeProcesses.toList()) {
+      process.kill(ProcessSignal.sigkill);
+    }
+    _activeProcesses.clear();
     if (_ownsWorkDir) {
       final directory = Directory(_workDir);
       if (directory.existsSync()) {
@@ -937,3 +975,7 @@ int _requirePositiveInt(Object? value, String field, String id) {
 /// Normalizes a relative or absolute test file path for [Session].
 String normalizeSessionPath(String root, String path) =>
     normalizeRelativePath(p.isAbsolute(path) ? relativePath(root, path) : path);
+
+final class _AdapterTimeoutException implements Exception {
+  const _AdapterTimeoutException();
+}

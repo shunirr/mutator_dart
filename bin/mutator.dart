@@ -4,10 +4,17 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:mutator_dart/src/cli/cli_runner.dart';
+import 'package:mutator_dart/src/runner/process_guard.dart';
 
 Future<void> main(List<String> arguments) async {
   final environment = CliEnvironment.process();
-  final code = await runCli(arguments, environment: environment);
+  final guard = stopDescendantsOnTermination();
+  final int code;
+  try {
+    code = await runCli(arguments, environment: environment);
+  } finally {
+    await guard.cancel();
+  }
   try {
     await stdout.flush();
   } on Object {

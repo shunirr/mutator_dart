@@ -373,5 +373,19 @@ void main() {
         );
       },
     );
+
+    test('diffTouched skips non-UTF-8 binary files without mutants', () {
+      final root = tempDir();
+      File(p.join(root.path, 'assets', 'icon.png'))
+        ..parent.createSync(recursive: true)
+        ..writeAsBytesSync(<int>[0x89, 0x50, 0x4E, 0x47, 0xFF, 0xFE]);
+      final touched = diffTouched(
+        root.path,
+        <String, List<int>?>{'assets/icon.png': null},
+        const <Mutant>[],
+        SelectMode.node,
+      );
+      expect(touched, isEmpty);
+    });
   });
 }

@@ -92,6 +92,7 @@ bool _statementAllowed(AstFrame frame) {
     Block() ||
     SwitchCase() ||
     SwitchDefault() ||
+    SwitchPatternCase() ||
     IfStatement() ||
     WhileStatement() ||
     DoStatement() ||

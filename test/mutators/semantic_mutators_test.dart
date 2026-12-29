@@ -361,5 +361,27 @@ void work() {
       ).where((candidate) => candidate.mutator == 'FnValue');
       expect(normal.every((candidate) => candidate.skip == null), isTrue);
     });
+
+    test('omits null return for Future<void> async and types empty Set', () {
+      const futureVoid =
+          'Future<void> work(int n) async { if (n > 0) return; }';
+      expect(functionValues(futureVoid), isEmpty);
+
+      const untypedSet = 'Set f() => {1, 2};';
+      expect(functionValues(untypedSet), <String>['<dynamic>{}']);
+    });
+  });
+
+  group('OptionalChaining cascades', () {
+    test(
+      'rewrites ?.. cascade operator to .. rather than single-dot access',
+      () {
+        const source = 'void f(String? a) { a?..trim(); }';
+        expect(
+          replacements(source, 'OptionalChaining'),
+          equals(const <String>['void f(String? a) { a..trim(); }']),
+        );
+      },
+    );
   });
 }

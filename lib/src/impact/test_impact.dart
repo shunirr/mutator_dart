@@ -9,9 +9,8 @@ import '../core/runner_contract.dart' show testFileOf;
 import '../core/types.dart';
 import '../policy/gate.dart';
 import '../policy/status.dart' show isUndetected;
-import '../report/text_report.dart' show SelectionReason, TestChanges;
 
-export '../report/text_report.dart' show SelectionReason, TestChanges;
+export '../policy/gate.dart' show SelectionReason, TestChanges;
 
 /// Previously killed mutant in unchanged code that is undetected now.
 @immutable

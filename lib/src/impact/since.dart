@@ -72,11 +72,26 @@ Set<String> diffTouched(
   Iterable<Mutant> mutants,
   SelectMode mode,
 ) {
+  final mutantFiles = <String>{
+    for (final mutant in mutants)
+      p.isAbsolute(mutant.file)
+          ? p.normalize(mutant.file)
+          : p.normalize(p.join(root, mutant.file)),
+  };
   final changed = <String, List<Range>>{};
   for (final entry in lines.entries) {
-    final source = File(p.join(root, entry.key)).readAsStringSync();
+    final abs = p.normalize(p.join(root, entry.key));
+    if (!mutantFiles.contains(abs)) {
+      continue;
+    }
+    final String source;
+    try {
+      source = File(abs).readAsStringSync();
+    } on FileSystemException {
+      continue;
+    }
     final numbers = entry.value;
-    changed[p.normalize(p.join(root, entry.key))] = numbers == null
+    changed[abs] = numbers == null
         ? <Range>[Range(start: 0, end: source.length)]
         : lineRanges(source, numbers);
   }
@@ -214,7 +229,12 @@ List<SkippedTest> skippedInDiff(String root, Map<String, List<int>?> lines) {
     if (!isTestFile(entry.key)) {
       continue;
     }
-    final source = File(p.join(root, entry.key)).readAsStringSync();
+    final String source;
+    try {
+      source = File(p.join(root, entry.key)).readAsStringSync();
+    } on FileSystemException {
+      continue;
+    }
     final numbers = entry.value;
     final changedLines =
         numbers ??

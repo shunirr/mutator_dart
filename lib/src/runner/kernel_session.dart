@@ -12,6 +12,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
+import 'package:analyzer/dart/analysis/utilities.dart';
+import 'package:analyzer/dart/ast/ast.dart';
 import 'package:path/path.dart' as p;
 
 import '../core/classify.dart';
@@ -22,6 +24,7 @@ import '../core/types.dart';
 import '../exec/run_clock.dart';
 import '../instrument/instrument.dart';
 import '../typecheck/checker.dart';
+import 'shadow_workspace.dart' show WorkspaceLayout;
 
 /// Default number of runtime hit checks allowed per mutant run.
 const int kernelDefaultHitLimit = 1000000;
@@ -45,8 +48,10 @@ bool collectEnabled = true;
 int hitLimitValue = 1000000;
 int hits = 0;
 String? currentTestId;
+String? currentSuiteFile;
 final Map<String, Set<String>> coverageByTest = <String, Set<String>>{};
 final Set<String> staticCoverage = <String>{};
+final Map<String, Set<String>> staticCoverageByFile = <String, Set<String>>{};
 final Map<String, Set<String>> infectedByTest = <String, Set<String>>{};
 final Set<String> staticInfected = <String>{};
 
@@ -60,8 +65,10 @@ void configure({
   hitLimitValue = hitLimit;
   hits = 0;
   currentTestId = null;
+  currentSuiteFile = null;
   coverageByTest.clear();
   staticCoverage.clear();
+  staticCoverageByFile.clear();
   infectedByTest.clear();
   staticInfected.clear();
 }
@@ -76,12 +83,16 @@ bool hit() {
 
 void coverKeys(List<Object?> keys, List<int> ids) {
   final testId = currentTestId;
+  final suiteFile = currentSuiteFile;
   for (final id in ids) {
     if (id < 0 || id >= keys.length) continue;
     final key = keys[id];
     if (key is! String) continue;
     if (testId == null || testId.isEmpty) {
       staticCoverage.add(key);
+      if (suiteFile != null && suiteFile.isNotEmpty) {
+        (staticCoverageByFile[suiteFile] ??= <String>{}).add(key);
+      }
     } else {
       (coverageByTest[testId] ??= <String>{}).add(key);
     }
@@ -111,6 +122,11 @@ Map<String, List<String>> coverageByTestSnapshot() => <String, List<String>>{
 };
 
 List<String> staticCoverageSnapshot() => staticCoverage.toList()..sort();
+
+Map<String, List<String>> staticByFileSnapshot() => <String, List<String>>{
+  for (final entry in staticCoverageByFile.entries)
+    entry.key: entry.value.toList()..sort(),
+};
 
 Map<String, List<String>> infectedByTestSnapshot() => <String, List<String>>{
   for (final entry in infectedByTest.entries)
@@ -171,7 +187,36 @@ String prepareKernelSource(String code) {
       !tail.contains('__mr.weakKeys')) {
     throw StateError('unsupported mutator runtime template');
   }
-  return '${code.substring(0, markerIndex)}$_runtimeImport$tail';
+  final header = code.substring(0, markerIndex);
+  final parsed = parseString(content: header, throwIfDiagnostics: false);
+  final unit = parsed.unit;
+  if (unit.directives.any((Directive d) => d is PartOfDirective)) {
+    return '$header$tail';
+  }
+  Directive? anchor;
+  for (final directive in unit.directives) {
+    if (directive is LibraryDirective ||
+        directive is ImportDirective ||
+        directive is ExportDirective) {
+      anchor = directive;
+    }
+  }
+  if (anchor != null) {
+    final insertAt = anchor.end;
+    return '${header.substring(0, insertAt)}\n$_runtimeImport'
+        '${header.substring(insertAt)}$tail';
+  }
+  var insertAt = 0;
+  if (header.startsWith('#!')) {
+    final nl = header.indexOf('\n');
+    insertAt = nl < 0 ? header.length : nl + 1;
+  }
+  if (header.substring(insertAt).startsWith('// @dart=')) {
+    final nl = header.indexOf('\n', insertAt);
+    insertAt = nl < 0 ? header.length : nl + 1;
+  }
+  return '${header.substring(0, insertAt)}$_runtimeImport'
+      '${header.substring(insertAt)}$tail';
 }
 
 /// Replaces branches of unviable mutants with a type-safe stub so the single
@@ -349,6 +394,7 @@ $invocations
     'runErrors': _runErrors,
     'coverage': rt.coverageByTestSnapshot(),
     'staticCoverage': rt.staticCoverageSnapshot(),
+    'staticByFile': rt.staticByFileSnapshot(),
     'infected': rt.infectedByTestSnapshot(),
   });
 }
@@ -368,6 +414,7 @@ Future<void> _runFile(
     };
     if (selected.isEmpty) return;
   }
+  rt.currentSuiteFile = relFile;
   final declarer = Declarer();
   try {
     final Future<void> declared = declarer.declare<Future<void>>(() async {
@@ -376,8 +423,10 @@ Future<void> _runFile(
     await declared;
   } catch (error) {
     _fileErrors.add(<String, Object?>{'file': relFile, 'message': '\$error'});
+    rt.currentSuiteFile = null;
     return;
   }
+  rt.currentSuiteFile = null;
   var group = declarer.build();
   final Set<String>? names = selected;
   if (names != null) {
@@ -567,10 +616,30 @@ DryRunResult kernelDryRunResult({
     }
   }
   final staticByFile = <String, Set<String>>{};
-  for (final key in staticKeys) {
-    final mutant = mutantsByKey[key];
-    if (mutant != null) {
-      (staticByFile[mutant.file] ??= <String>{}).add(key);
+  final rawStaticByFile = payload['staticByFile'];
+  final attributedStatic = <String>{};
+  if (rawStaticByFile is Map) {
+    for (final entry in rawStaticByFile.entries) {
+      final suiteFile = entry.key;
+      final values = entry.value;
+      if (suiteFile is! String || values is! List) continue;
+      for (final value in values) {
+        if (value is String && mutantKeys.contains(value)) {
+          (staticByFile[suiteFile] ??= <String>{}).add(value);
+          attributedStatic.add(value);
+        }
+      }
+    }
+  }
+  final unattributedStatic = staticKeys.difference(attributedStatic);
+  if (unattributedStatic.isNotEmpty) {
+    final suiteFiles = <String>{
+      for (final t in tests) testFileOf(t.id),
+      ...testSources.keys,
+    };
+    for (final suiteFile in suiteFiles) {
+      if (suiteFile.isEmpty) continue;
+      (staticByFile[suiteFile] ??= <String>{}).addAll(unattributedStatic);
     }
   }
   Map<String, List<String>>? infected;
@@ -679,7 +748,7 @@ MutantRunResult kernelMutantResult({
 final class KernelIsolateSession implements Session {
   KernelIsolateSession({
     required String rootDir,
-    List<String> files = const <String>[],
+    List<String>? files,
     List<String>? testFiles,
     InstrumentOptions? instrumentOptions,
     double timeoutMs = 30000,
@@ -697,9 +766,28 @@ final class KernelIsolateSession implements Session {
     if (!Directory(_rootDir).existsSync()) {
       throw RunnerSetupError('project root does not exist: $_rootDir');
     }
-    final configFile = File(
-      p.join(_rootDir, '.dart_tool', 'package_config.json'),
-    );
+    final WorkspaceLayout layout;
+    if (File(p.join(_rootDir, 'pubspec.yaml')).existsSync()) {
+      layout = WorkspaceLayout.detect(_rootDir);
+    } else {
+      final fallbackConfig = File(
+        p.join(_rootDir, '.dart_tool', 'package_config.json'),
+      );
+      if (!fallbackConfig.existsSync()) {
+        throw const RunnerSetupError(
+          'Missing .dart_tool/package_config.json. Run `dart pub get` first.',
+        );
+      }
+      layout = WorkspaceLayout(
+        packageRoot: _rootDir,
+        workspaceRoot: _rootDir,
+        packageName: p.basename(_rootDir),
+        isPubWorkspace: false,
+        isFlutter: false,
+        packageConfigPath: fallbackConfig.path,
+      );
+    }
+    final configFile = File(layout.packageConfigPath);
     if (!configFile.existsSync()) {
       throw const RunnerSetupError(
         'Missing .dart_tool/package_config.json. Run `dart pub get` first.',
@@ -1044,13 +1132,17 @@ final class KernelIsolateSession implements Session {
       } else if (entity is File) {
         entity.copySync(target);
       } else if (entity is Link) {
-        Link(target).createSync(entity.targetSync());
+        final rawTarget = entity.targetSync();
+        final linkTarget = p.isAbsolute(rawTarget)
+            ? rawTarget
+            : p.normalize(p.join(p.dirname(entity.path), rawTarget));
+        Link(target).createSync(linkTarget);
       }
     }
   }
 
-  List<String> _resolveTargetFiles(List<String> files) {
-    if (files.isNotEmpty) {
+  List<String> _resolveTargetFiles(List<String>? files) {
+    if (files != null) {
       return <String>[for (final input in files) _normalizeProjectPath(input)];
     }
     final libDir = Directory(p.join(_rootDir, 'lib'));
@@ -1083,7 +1175,11 @@ final class KernelIsolateSession implements Session {
       followLinks: false,
     )) {
       if (entity is File && entity.path.endsWith('_test.dart')) {
-        found.add(normalizeRelativePath(relativePath(_rootDir, entity.path)));
+        final rel = normalizeRelativePath(relativePath(_rootDir, entity.path));
+        if (rel.startsWith('test/fixtures/')) {
+          continue;
+        }
+        found.add(rel);
       }
     }
     found.sort();
@@ -1094,6 +1190,9 @@ final class KernelIsolateSession implements Session {
     final relative = p.isAbsolute(input)
         ? relativePath(_rootDir, input)
         : normalizeRelativePath(input);
+    if (relative == '..' || relative.startsWith('../')) {
+      throw RunnerSetupError('path escapes project root: $input');
+    }
     final file = File(p.join(_rootDir, relative.replaceAll('/', p.separator)));
     if (!file.existsSync()) {
       throw RunnerSetupError('file not found: $input');

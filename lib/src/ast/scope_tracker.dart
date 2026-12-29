@@ -407,10 +407,9 @@ String? _ownerName(AstFrame frame) {
     final node = ancestor.node;
     if (node is ClassDeclaration ||
         node is MixinDeclaration ||
-        node is EnumDeclaration) {
-      return _enclosingTypeName(ancestor);
-    }
-    if (node is ExtensionDeclaration) {
+        node is EnumDeclaration ||
+        node is ExtensionDeclaration ||
+        node is ExtensionTypeDeclaration) {
       return _enclosingTypeName(ancestor);
     }
   }
@@ -422,6 +421,7 @@ String _enclosingTypeName(AstFrame frame) {
   if (node is ClassDeclaration) return node.namePart.typeName.lexeme;
   if (node is MixinDeclaration) return node.name.lexeme;
   if (node is EnumDeclaration) return node.namePart.typeName.lexeme;
+  if (node is ExtensionTypeDeclaration) return node.namePart.typeName.lexeme;
   if (node is ExtensionDeclaration) {
     final name = node.name?.lexeme;
     if (name != null && name.isNotEmpty) return name;

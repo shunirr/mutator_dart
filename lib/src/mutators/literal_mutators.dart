@@ -138,6 +138,8 @@ List<Candidate> stringLiteral(AstFrame frame, MutatorContext context) {
   final sourceText = context.slice(node);
   final isEmpty = node is SimpleStringLiteral
       ? node.value.isEmpty
+      : node is AdjacentStrings
+      ? (node.stringValue?.isEmpty ?? false)
       : node is StringInterpolation && node.elements.isEmpty;
   final single = sourceText.startsWith("'") || sourceText.startsWith("r'");
   final replacement = isEmpty

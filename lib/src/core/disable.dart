@@ -310,9 +310,17 @@ final class _CriticalRangeCollector extends RecursiveAstVisitor<void> {
     final startOffset = node is AnnotatedNode
         ? node.firstTokenAfterCommentAndMetadata.offset
         : node.offset;
-    final line = lineOf(startOffset);
-    if (pending.remove(line)) {
-      ranges.add(Range(start: startOffset, end: node.end));
+    final candidateLines = <int>[
+      lineOf(startOffset),
+      lineOf(node.offset),
+      if (node is AnnotatedNode && node.metadata.isNotEmpty)
+        lineOf(node.metadata.first.offset),
+    ];
+    for (final line in candidateLines) {
+      if (pending.remove(line)) {
+        ranges.add(Range(start: startOffset, end: node.end));
+        return;
+      }
     }
   }
 
