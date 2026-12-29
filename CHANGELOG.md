@@ -1,3 +1,9 @@
+## 0.1.1
+
+- feat: auto-generate CHANGELOG entries in release script
+- feat: add release automation script
+- docs: reflect pub.dev release in install instructions
+
 ## 0.1.0
 
 - Initial Dart and Flutter port of [mizchi/mutator](https://github.com/mizchi/mutator) (`v0.5.15`).

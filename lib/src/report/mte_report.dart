@@ -23,7 +23,7 @@ const String mteIntegrity =
 const String MTE_VERSION = mteVersion;
 
 /// Version reported in the MTE `framework` metadata.
-const String mutatorVersion = '0.1.0';
+const String mutatorVersion = '0.1.1';
 
 const String _criticalReason = 'critical region: must be killed or accepted';
 

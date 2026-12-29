@@ -1,6 +1,6 @@
 name: mutator_dart
 description: Diff-driven incremental mutation testing engine for Dart and Flutter.
-version: 0.1.0
+version: 0.1.1
 repository: https://github.com/shunirr/mutator_dart
 
 environment:
