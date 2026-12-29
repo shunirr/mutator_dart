@@ -131,7 +131,7 @@ jobs:
         run: dart pub publish --dry-run
 
       - name: Run tests
-        run: dart test --concurrency=4
+        run: dart run tool/run_tests.dart
 
       - name: Model-check TLA+ specs
         env:

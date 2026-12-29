@@ -248,6 +248,8 @@ Run formatting, strict static analysis, and the full test suite (including prope
 dart format --output=none --set-exit-if-changed lib bin test tool
 dart analyze --fatal-infos
 dart test
+# Faster: bundle test files into one generated entrypoint per worker process.
+dart run tool/run_tests.dart
 ```
 
 Run the unified verification script or TLA+ TLC model checker:
