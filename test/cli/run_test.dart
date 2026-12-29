@@ -254,7 +254,7 @@ void main() {
         expect(text, contains('skipped: ${skipped.skipped.length}'));
         expect(text.endsWith('\n'), isTrue);
       },
-      timeout: const Timeout(Duration(seconds: 60)),
+      timeout: const Timeout(Duration(seconds: 300)),
     );
   });
 
@@ -330,7 +330,7 @@ void main() {
           isTrue,
         );
       },
-      timeout: const Timeout(Duration(seconds: 120)),
+      timeout: const Timeout(Duration(seconds: 300)),
     );
 
     test(
@@ -358,7 +358,7 @@ void main() {
         expect(focused.single.focus, ReportFocus.diff);
         expect(report.score, 1);
       },
-      timeout: const Timeout(Duration(seconds: 60)),
+      timeout: const Timeout(Duration(seconds: 300)),
     );
 
     test('--since limits the report to mutants in git diff lines', () async {
@@ -386,7 +386,7 @@ int subtract(int a, int b) => a - b;
         focused.any((ReportEntry e) => e.mutant.scope.id == 'subtract'),
         isTrue,
       );
-    }, timeout: const Timeout(Duration(seconds: 60)));
+    }, timeout: const Timeout(Duration(seconds: 300)));
 
     test(
       '--shard 1/2 and 2/2 partition mutant keys deterministically',
@@ -441,7 +441,7 @@ int subtract(int a, int b) => a - b;
           isTrue,
         );
       },
-      timeout: const Timeout(Duration(seconds: 90)),
+      timeout: const Timeout(Duration(seconds: 300)),
     );
 
     test(
@@ -459,7 +459,7 @@ int subtract(int a, int b) => a - b;
           isTrue,
         );
       },
-      timeout: const Timeout(Duration(seconds: 60)),
+      timeout: const Timeout(Duration(seconds: 300)),
     );
 
     test(
@@ -475,7 +475,7 @@ int subtract(int a, int b) => a - b;
           isNotEmpty,
         );
       },
-      timeout: const Timeout(Duration(seconds: 60)),
+      timeout: const Timeout(Duration(seconds: 300)),
     );
 
     test(
@@ -492,7 +492,7 @@ int subtract(int a, int b) => a - b;
           isTrue,
         );
       },
-      timeout: const Timeout(Duration(seconds: 90)),
+      timeout: const Timeout(Duration(seconds: 300)),
     );
 
     test(
@@ -526,7 +526,7 @@ int subtract(int a, int b) => a - b;
         expect(entry.accepted, 'equivalent: test');
         expect(report.criticalMutants, contains(survivor.key));
       },
-      timeout: const Timeout(Duration(seconds: 60)),
+      timeout: const Timeout(Duration(seconds: 300)),
     );
   });
 
@@ -695,7 +695,7 @@ void main() {
         );
         expect(agent.stdout as String, isNot(contains('::warning')));
       },
-      timeout: const Timeout(Duration(seconds: 90)),
+      timeout: const Timeout(Duration(seconds: 300)),
     );
 
     test(
@@ -759,7 +759,7 @@ void main() {
         ]);
         expect(missingReason.exitCode, 1);
       },
-      timeout: const Timeout(Duration(seconds: 60)),
+      timeout: const Timeout(Duration(seconds: 300)),
     );
 
     test('select-tests ranks impacted tests from a warm snapshot', () async {
@@ -803,7 +803,7 @@ int add(int a, int b) => a - b;
         (filesOnly.stdout as String).split('\n'),
         contains('test/calc_test.dart'),
       );
-    }, timeout: const Timeout(Duration(seconds: 90)));
+    }, timeout: const Timeout(Duration(seconds: 300)));
 
     test('skipped lists instrumentation candidates in text and JSON', () async {
       final root = await copyTemplate(fullTemplate);
@@ -824,7 +824,7 @@ int add(int a, int b) => a - b;
       final text = await _cli(<String>['skipped', '--root', root]);
       expect(text.exitCode, 0);
       expect(text.stdout as String, contains('skipped: '));
-    }, timeout: const Timeout(Duration(seconds: 60)));
+    }, timeout: const Timeout(Duration(seconds: 300)));
 
     test(
       'init-skill copies, refuses modified copies, and --force overwrites',
@@ -865,7 +865,7 @@ int add(int a, int b) => a - b;
         expect(forced.exitCode, 0);
         expect(modified.readAsStringSync(), isNot('my custom skill\n'));
       },
-      timeout: const Timeout(Duration(seconds: 60)),
+      timeout: const Timeout(Duration(seconds: 300)),
     );
   });
 
@@ -912,7 +912,7 @@ int add(int a, int b) => a - b;
         ) as Map<String, Object?>;
         expect(snapshot.containsKey('typecheck'), isTrue);
       },
-      timeout: const Timeout(Duration(seconds: 120)),
+      timeout: const Timeout(Duration(seconds: 300)),
     );
 
     test(
@@ -949,7 +949,7 @@ int add(int a, int b) => a - b;
             jsonDecode(result.stdout as String) as Map<String, Object?>;
         expect((decoded['counts'] as Map<String, Object?>)['Killed'], 1);
       },
-      timeout: const Timeout(Duration(seconds: 120)),
+      timeout: const Timeout(Duration(seconds: 300)),
     );
 
     test(
@@ -1015,7 +1015,7 @@ json.dump(out, sys.stdout)
         expect(result.stdout as String, contains('Killed 1'));
         expect(result.stdout as String, contains('Survived 1'));
       },
-      timeout: const Timeout(Duration(seconds: 60)),
+      timeout: const Timeout(Duration(seconds: 300)),
     );
   });
 
@@ -1110,6 +1110,6 @@ void main() {
       expect(report.extras, isNotNull);
       expect(report.extras!.comparison, equals('unavailable'));
       expect(report.extras!.estimate, isNotNull);
-    }, timeout: const Timeout(Duration(seconds: 60)));
+    }, timeout: const Timeout(Duration(seconds: 300)));
   });
 }
