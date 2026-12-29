@@ -162,13 +162,12 @@ Future<void> _release(
   if (!RegExp(r"const String mutatorVersion = '[^']*';").hasMatch(mte)) {
     throw ReleaseError('could not find mutatorVersion in $mtePath');
   }
-  _check(
-    RegExp(
-      '^##\\s+\\[?${RegExp.escape(version)}\\]?(?:\\s|\$)',
-      multiLine: true,
-    ).hasMatch(_readFile('CHANGELOG.md')),
-    'add a "## $version" entry to CHANGELOG.md before releasing',
-  );
+  final changelogPath = 'CHANGELOG.md';
+  final changelog = _readFile(changelogPath);
+  final hasChangelogEntry = RegExp(
+    '^##\\s+\\[?${RegExp.escape(version)}\\]?(?:\\s|\$)',
+    multiLine: true,
+  ).hasMatch(changelog);
 
   final status = await _git(['status', '--porcelain']);
   _check(
@@ -217,8 +216,49 @@ Future<void> _release(
     throw ReleaseError('$package $version is already published on pub.dev');
   }
 
+  String? changelogSection;
+  if (!hasChangelogEntry) {
+    final lastTagResult = await _git(const <String>[
+      'describe',
+      '--tags',
+      '--abbrev=0',
+      '--match',
+      '[0-9]*.[0-9]*.[0-9]*',
+      'HEAD',
+    ]);
+    final lastTag = lastTagResult.exitCode == 0
+        ? (lastTagResult.stdout as String).trim()
+        : null;
+    final range = lastTag == null ? 'HEAD' : '$lastTag..HEAD';
+    final log = await _git(<String>[
+      'log',
+      '--no-merges',
+      '--pretty=format:%s',
+      range,
+    ]);
+    if (log.exitCode != 0) {
+      throw ReleaseError('git log $range failed:\n${_combined(log)}');
+    }
+    final subjects = (log.stdout as String)
+        .split('\n')
+        .map((String line) => line.trim())
+        .where(
+          (String line) =>
+              line.isNotEmpty && !line.startsWith('chore(release):'),
+        )
+        .toList();
+    final bullets = subjects.isEmpty
+        ? <String>['- No notable changes.']
+        : <String>[for (final subject in subjects) '- $subject'];
+    changelogSection = '## $version\n\n${bullets.join('\n')}\n';
+  }
+
   final plan = <String>[
     'update $pubspecPath and $mtePath to $version',
+    if (hasChangelogEntry)
+      'keep existing $changelogPath entry for $version'
+    else
+      'prepend $changelogPath section for $version from commits since the last tag',
     if (!skipTests) 'run dart format, dart analyze, dart doc, and tests',
     if (skipTests) 'run dart format, dart analyze, and dart doc',
     'commit chore(release): $version',
@@ -247,11 +287,13 @@ Future<void> _release(
 
   String? originalPubspec;
   String? originalMte;
+  String? originalChangelog;
   var committed = false;
   var published = false;
   try {
     originalPubspec = pubspec;
     originalMte = mte;
+    originalChangelog = changelog;
     final updatedPubspec = pubspec.replaceFirstMapped(
       RegExp(r'^version:\s*\S+\s*$', multiLine: true),
       (_) => 'version: $version',
@@ -262,6 +304,12 @@ Future<void> _release(
     );
     File(pubspecPath).writeAsStringSync(updatedPubspec);
     File(mtePath).writeAsStringSync(updatedMte);
+    if (changelogSection != null) {
+      final trimmed = changelog.trimLeft();
+      File(changelogPath).writeAsStringSync(
+        trimmed.isEmpty ? changelogSection : '$changelogSection\n$trimmed',
+      );
+    }
 
     _step('Validate');
     await _runDart(const <String>[
@@ -280,7 +328,7 @@ Future<void> _release(
     }
 
     _step('Commit');
-    await _git(['add', '--', pubspecPath, mtePath]);
+    await _git(['add', '--', pubspecPath, mtePath, changelogPath]);
     final commit = await _git(['commit', '-m', 'chore(release): $version']);
     if (commit.exitCode != 0) {
       throw ReleaseError('git commit failed:\n${_combined(commit)}');
@@ -338,10 +386,16 @@ Future<void> _release(
           : 'Published: skipped (--skip-publish)',
     );
   } catch (error) {
-    if (!committed && originalPubspec != null && originalMte != null) {
+    if (!committed &&
+        originalPubspec != null &&
+        originalMte != null &&
+        originalChangelog != null) {
       File(pubspecPath).writeAsStringSync(originalPubspec);
       File(mtePath).writeAsStringSync(originalMte);
-      stderr.writeln('release: restored $pubspecPath and $mtePath');
+      File(changelogPath).writeAsStringSync(originalChangelog);
+      stderr.writeln(
+        'release: restored $pubspecPath, $mtePath, and $changelogPath',
+      );
     } else if (committed && !published) {
       stderr.writeln(
         'release: version commit kept locally; inspect it or reset with '
