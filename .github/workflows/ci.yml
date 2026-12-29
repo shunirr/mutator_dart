@@ -142,6 +142,11 @@ jobs:
         run: git fetch --no-tags origin main:refs/remotes/origin/main || true
 
       - name: Self-hosting mutation gate (since origin/main)
-        run: dart run bin/mutator.dart --since origin/main --fail-on-survived
+        run: |
+          if git diff --quiet origin/main...HEAD; then
+            echo "No changes since origin/main; skipping mutation gate."
+          else
+            dart run bin/mutator.dart --since origin/main --fail-on-survived --max-workers 4
+          fi
         env:
           CI: 'true'
