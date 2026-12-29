@@ -11,7 +11,7 @@ description: Close the test gaps that mutation testing finds in a Dart or Flutte
 
 To set mutator up from scratch (runner, config file, CI), use the `mutator` skill; this one assumes it runs.
 
-- `mutator` requires Dart 3.13+ (or Flutter with `flutter test`) and the target package must have `.dart_tool/package_config.json` (`dart pub get` / `flutter pub get`). If the CLI is missing, install it with `dart pub global activate --source git https://github.com/shunirr/mutator_dart.git` (or `dart pub global activate --source path <checkout>`).
+- `mutator` requires Dart 3.13+ (or Flutter with `flutter test`) and the target package must have `.dart_tool/package_config.json` (`dart pub get` / `flutter pub get`). If the CLI is missing, install it with `dart pub global activate mutator_dart` (or `dart pub global activate --source path <checkout>`).
 - If `.mutator/` is not in `.gitignore`, add it. It holds the cache and the reports. `mutator.accepted.json` at the root is meant to be committed.
 
 ## 1. Find the gaps

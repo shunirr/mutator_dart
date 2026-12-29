@@ -34,14 +34,12 @@ Because results are cached by **position-independent function scope hash**, **te
 
 ## Installation
 
-> While `mutator_dart` is unreleased on `pub.dev` (`publish_to: none`), activate it directly from Git or a local clone:
-
 ```sh
-dart pub global activate --source git https://github.com/shunirr/mutator_dart.git
+dart pub global activate mutator_dart
 mutator --help
 ```
 
-Or from a local checkout:
+Or install from a local checkout:
 
 ```sh
 dart pub global activate --source path .
