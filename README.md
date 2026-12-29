@@ -234,10 +234,10 @@ Example GitHub Actions step running diff-driven mutation testing on pull request
 
 ## Development & Verification
 
-If you use [mise](https://mise.jdx.dev/), install the pinned Dart toolchain from [mise.toml](mise.toml):
+If you use [mise](https://mise.jdx.dev/), install the pinned Dart toolchain from [mise.toml](mise.toml) and [mise.lock](mise.lock):
 
 ```sh
-mise install
+mise install --locked dart
 ```
 
 Run formatting, strict static analysis, and the full test suite (including property-based tests and executable formal models):

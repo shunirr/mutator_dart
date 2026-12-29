@@ -4,6 +4,8 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 JAVA_BIN="${JAVA_BIN:-}"
 TLA_JAR="${TLA_JAR:-${HOME}/.local/share/tla/tla2tools.jar}"
+DEFAULT_TLA_JAR_SHA256="660e7b331afbf57249801377f8352d12d953c838bf94e1dedd6b4c42bc6766c8"
+TLA_JAR_SHA256="${TLA_JAR_SHA256:-$DEFAULT_TLA_JAR_SHA256}"
 
 if [[ -z "$JAVA_BIN" ]]; then
   if command -v java >/dev/null 2>&1; then
@@ -24,7 +26,7 @@ if [[ ! -f "$TLA_JAR" ]]; then
   echo "TLA+ tools jar was not found: $TLA_JAR" >&2
   exit 1
 fi
-if [[ -n "${TLA_JAR_SHA256:-}" ]]; then
+if [[ "$TLA_JAR_SHA256" != "skip" ]]; then
   if command -v sha256sum >/dev/null 2>&1; then
     printf '%s  %s\n' "$TLA_JAR_SHA256" "$TLA_JAR" | sha256sum -c -
   elif command -v shasum >/dev/null 2>&1; then

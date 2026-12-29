@@ -910,6 +910,9 @@ void main() {
           'https://www.unpkg.com/mutation-testing-elements@3.9.0/dist/mutation-test-elements.js',
         ),
       );
+      expect(html, contains('integrity="$mteIntegrity"'));
+      expect(html, contains('crossorigin="anonymous"'));
+      expect(html, contains('referrerpolicy="no-referrer"'));
       expect(html, contains('<mutation-test-report-app'));
       expect(html, contains('"schemaVersion":"2"'));
       expect(html, contains('title-postfix="mutator"'));

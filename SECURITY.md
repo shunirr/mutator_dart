@@ -10,6 +10,8 @@ Please include steps to reproduce, affected versions, and any relevant configura
 
 ## Supply Chain & Verification
 
-- GitHub Actions workflow dependencies are pinned to immutable commit SHAs and tracked in [.github/workflows/actions.lock](.github/workflows/actions.lock) via `github/gh-actions-lock`.
-- CI enforces lockfile integrity (`gh-actions-lock --verify --fail-on-warning`), audits workflows with `zizmor` (`--persona=pedantic --strict-collection`), and verifies SHA-256 digests for downloaded external tools (`tla2tools.jar` and `zizmor`).
-- Dependabot monitors `github-actions` and `pub` dependencies weekly with a 7-day release cooldown.
+- **GitHub Actions lockfile**: Direct and transitive workflow actions are pinned to immutable commit SHAs and repository IDs in [.github/workflows/actions.lock](.github/workflows/actions.lock), verified in CI by `github/gh-actions-lock` (`--verify --fail-on-warning`).
+- **Workflow security audit & runner hardening**: CI runs `zizmor` (`--persona=pedantic --strict-collection`) using a SHA-256-verified release binary and audits outbound runner traffic with `step-security/harden-runner`.
+- **External tool digests**: Downloaded tools (`tla2tools.jar` `v1.8.0` in CI and [tool/run_tlc.sh](tool/run_tlc.sh), and `zizmor` `v1.33.1`) are verified against pinned SHA-256 digests before execution.
+- **HTML report Subresource Integrity**: Self-contained HTML reports (`--reporter html`) load `mutation-testing-elements@3.9.0` with a pinned `sha384` SRI `integrity` hash, `crossorigin="anonymous"`, and `referrerpolicy="no-referrer"`.
+- **Toolchain & dependency hygiene**: Dart SDK `3.14.5` is pinned in [mise.toml](mise.toml) / [mise.lock](mise.lock), and [.github/dependabot.yml](.github/dependabot.yml) monitors `github-actions` and `pub` weekly with a 7-day cooldown.

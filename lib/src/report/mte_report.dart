@@ -14,6 +14,10 @@ import 'workflow_findings.dart';
 /// mutation-testing-elements release loaded by the HTML report.
 const String mteVersion = '3.9.0';
 
+/// Subresource Integrity (SRI) digest for `mutation-testing-elements` [mteVersion].
+const String mteIntegrity =
+    'sha384-/dXYuoYRvO6rJ0FNtdKR+Hmq5iGrkkSDpc/TGgbSoReog26ZqhLhpSt4l+0Wwew2';
+
 /// Alias matching upstream `MTE_VERSION`.
 // ignore: constant_identifier_names
 const String MTE_VERSION = mteVersion;
@@ -187,7 +191,7 @@ String formatHtml(Map<String, Object?> json) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>mutator report</title>
-<script src="https://www.unpkg.com/mutation-testing-elements@$mteVersion/dist/mutation-test-elements.js"></script>
+<script src="https://www.unpkg.com/mutation-testing-elements@$mteVersion/dist/mutation-test-elements.js" integrity="$mteIntegrity" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 </head>
 <body>
 <mutation-test-report-app title-postfix="mutator">
