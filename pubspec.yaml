@@ -16,7 +16,7 @@ dependencies:
   crypto: ^3.0.6
   glob: ^2.1.2
   meta: ^1.15.0
-  package_config: ^2.1.1
+  package_config: ^3.0.0
   path: ^1.9.1
   source_maps: ^0.10.12
   source_span: ^1.10.0
