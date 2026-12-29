@@ -119,6 +119,23 @@ void main() {
         isTrue,
       );
       expect(File(ws.packageConfigPath).existsSync(), isTrue);
+      final shadowYaml = File(p.join(ws.shadowPackageDir, 'pubspec.yaml'));
+      final shadowLock = File(p.join(ws.shadowWorkspaceDir, 'pubspec.lock'));
+      final rtYaml = File(p.join(ws.runtimeDir, 'pubspec.yaml'));
+      expect(
+        shadowLock.lastModifiedSync().isAfter(shadowYaml.lastModifiedSync()),
+        isTrue,
+      );
+      expect(
+        File(ws.packageConfigPath)
+            .lastModifiedSync()
+            .isAfter(shadowLock.lastModifiedSync()),
+        isTrue,
+      );
+      expect(
+        rtYaml.lastModifiedSync().isBefore(shadowLock.lastModifiedSync()),
+        isTrue,
+      );
 
       final cfg = jsonDecode(
         File(ws.packageConfigPath).readAsStringSync(),

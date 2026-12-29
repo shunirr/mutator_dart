@@ -316,25 +316,30 @@ final class ShadowWorkspace {
       );
 
       // Ensure pubspec.lock is strictly newer than all pubspec.yaml files
-      // (including _mutator_runtime/pubspec.yaml) and older than
-      // package_config.json so `dart test`'s `isResolutionUpToDate` fast-path
-      // keeps `_mutator_runtime` without modifying the user's tree.
+      // (including _mutator_runtime/pubspec.yaml and copied shadow pubspecs)
+      // and older than package_config.json so `dart test`'s
+      // `isResolutionUpToDate` fast-path keeps `_mutator_runtime` without
+      // modifying the user's tree. Shadow copies may get a fresh mtime on
+      // platforms where `File.copySync` does not preserve timestamps (Linux).
       final srcLock = File(p.join(layout.workspaceRoot, 'pubspec.lock'));
-      var lockMtime = DateTime.now();
-      if (srcLock.existsSync()) {
-        lockMtime = srcLock.lastModifiedSync();
-        for (final yamlPath in <String>[
-          p.join(layout.workspaceRoot, 'pubspec.yaml'),
-          p.join(pkgRoot, 'pubspec.yaml'),
-        ]) {
-          final yamlFile = File(yamlPath);
-          if (yamlFile.existsSync()) {
-            final ym = yamlFile.lastModifiedSync();
-            if (!lockMtime.isAfter(ym)) {
-              lockMtime = ym.add(const Duration(seconds: 1));
-            }
+      var lockMtime = srcLock.existsSync()
+          ? srcLock.lastModifiedSync()
+          : DateTime.now();
+      for (final yamlPath in <String>{
+        p.join(layout.workspaceRoot, 'pubspec.yaml'),
+        p.join(pkgRoot, 'pubspec.yaml'),
+        p.join(shadowWsDir, 'pubspec.yaml'),
+        p.join(shadowPkgDir, 'pubspec.yaml'),
+      }) {
+        final yamlFile = File(yamlPath);
+        if (yamlFile.existsSync()) {
+          final ym = yamlFile.lastModifiedSync();
+          if (!lockMtime.isAfter(ym)) {
+            lockMtime = ym.add(const Duration(seconds: 1));
           }
         }
+      }
+      if (srcLock.existsSync()) {
         final shadowLock = File(p.join(shadowWsDir, 'pubspec.lock'));
         if (FileSystemEntity.typeSync(shadowLock.path, followLinks: false) ==
             FileSystemEntityType.link) {
