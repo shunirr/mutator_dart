@@ -1,0 +1,211 @@
+# AGENTS.md
+
+Guidance for AI coding agents working on `mutator_dart`.
+
+## Project Overview
+
+`mutator_dart` is a diff-driven incremental mutation testing engine for Dart and
+Flutter, ported from `mizchi/mutator`. The package exposes the `mutator` CLI
+(`bin/mutator.dart`) and the Dart library (`lib/mutator_dart.dart`).
+
+Key directories:
+
+- `lib/src/` — engine and CLI implementation: AST/scope analysis, mutators,
+  instrumentation, type checking, runners (`dart-test`, `flutter-test`,
+  `dart-kernel`, `external`), incremental caches, impact analysis, policy gates,
+  reporters, and CLI orchestration.
+- `bin/mutator.dart` — CLI entrypoint.
+- `test/` — unit, property-based (`kiri_check`), and subprocess/E2E tests;
+  hermetic fixture packages live under `test/fixtures/dart_projects/`.
+- `test/support/` — shared test helpers (not test suites themselves).
+- `tool/` — maintenance scripts:
+  - `tool/run_tests.dart` — unified per-worker test runner.
+  - `tool/verify.dart` — staged verification runner.
+  - `tool/release.dart` — release automation.
+  - `tool/run_tlc.sh` — TLA+ TLC model checker.
+  - `tool/bootstrap_mutate.dart` — bootstrap mutation gate.
+- `specs/tla/` — TLA+ models checked in CI.
+- `doc/` — user documentation; `skills/` — shipped agent skills.
+- `mutator.yaml` / `mutator.accepted.json` — self-hosting mutation gate config.
+
+## Toolchain and Setup
+
+The Dart SDK is pinned with mise (`mise.toml` / `mise.lock`, currently Dart
+3.14.5; `pubspec.yaml` requires `>=3.13.0 <4.0.0`).
+
+```sh
+mise install --locked dart
+mise exec -- dart pub get
+```
+
+If `dart` is already on `PATH` (e.g. via a matching SDK), the same commands work
+without `mise exec --`.
+
+## Branch and Pull Request Workflow (Required)
+
+`main` is protected. **Do not commit or push directly to `main`.** Every change
+must go through a worktree/branch, a pull request, and a merge on GitHub.
+
+1. Sync and create a worktree + topic branch from `origin/main`:
+
+   ```sh
+   git fetch origin
+   git worktree add ../mutator-dart-<topic> -b <type>/<topic> origin/main
+   ```
+
+   Use a conventional prefix such as `feat/`, `fix/`, `docs/`, `ci/`, `test/`,
+   or `chore/`.
+
+2. Work in the worktree (`../mutator-dart-<topic>`), keeping changes focused and
+   avoiding unrelated edits. Do not modify `pubspec.lock` by hand; it is
+   gitignored.
+
+3. Run the verification commands below, then commit with a concise
+   conventional-style subject (for example `fix: ...`, `feat: ...`,
+   `docs: ...`). Explain the reason for the change in the body when useful.
+
+4. Push the topic branch and open a PR:
+
+   ```sh
+   git push -u origin <branch>
+   gh pr create --fill
+   ```
+
+5. Wait for GitHub Actions (`.github/workflows/ci.yml`) to pass. Do not merge a
+   PR with failing required checks.
+
+6. Merge on GitHub (`gh pr merge` is fine; respect the repository's allowed
+   merge method). Never disable branch protection to bypass checks or reviews.
+
+7. Clean up and refresh `main`:
+
+   ```sh
+   git switch main
+   git pull --ff-only origin main
+   git worktree remove ../mutator-dart-<topic>
+   git branch -d <branch>
+   ```
+
+Force-pushing `main` or published release tags is prohibited.
+
+## Verification
+
+Run the relevant checks before opening or updating a PR. For cross-cutting or
+risky changes, run the full set:
+
+```sh
+dart format --output=none --set-exit-if-changed lib bin test tool
+dart analyze --fatal-infos
+dart doc --dry-run
+dart pub publish --dry-run
+dart run tool/run_tests.dart          # full suite, bundled per worker
+dart test test/path/to/test_file.dart  # targeted test(s)
+dart run tool/verify.dart --stage full # comprehensive verification
+bash tool/run_tlc.sh                   # TLA+ specs (requires Java 17 + tla2tools.jar)
+```
+
+`dart run tool/run_tests.dart` discovers `test/**/*_test.dart`, bundles test
+files into one generated entrypoint per worker (default:
+`Platform.numberOfProcessors`; override with `--workers N`), and runs each
+file's `main()` inside a `group`. It is faster than plain `dart test` because
+`dart test` compiles/starts a separate suite per file. Plain `dart test` still
+works and is fine for targeted runs.
+
+CI (`ubuntu-latest`, 2 vCPU, Dart 3.14.5) runs:
+
+- `gh actions-lock --verify --fail-on-warning`
+- `zizmor --persona=pedantic --strict-collection .github` (pinned and
+  SHA-256-verified)
+- format, `dart analyze --fatal-infos`, `dart doc --dry-run`,
+  `dart pub publish --dry-run`
+- `dart run tool/run_tests.dart`
+- `bash tool/run_tlc.sh`
+- self-hosting mutation gate (`dart run bin/mutator.dart --since origin/main
+  --fail-on-survived --max-workers 4`) when the diff against `origin/main` is
+  non-empty. The workflow skips the gate for no-op pushes.
+
+Test-writing notes:
+
+- Tests that spawn the CLI or nested `dart test` processes should use temp
+  directories and `addTearDown` for cleanup.
+- Preserve the `MUTATOR_ACTIVE` / mutation-switching guards that skip heavy
+  subprocess tests during self-hosted mutation runs.
+- Subprocess tests are slow on CI; give them explicit generous `Timeout`s.
+- Keep tests hermetic: fixtures must not depend on the developer's machine,
+  home directory, or network (prefer `dart pub get --offline` with online
+  fallback).
+- The unified runner wraps each test file's `main()` in a `group`; use
+  `test()`/`group()` inside `main()` so per-file `setUpAll`/`tearDownAll` stay
+  scoped. Avoid library-level annotations that rely on file identity.
+
+## Code Conventions
+
+- Follow the existing Dart 3.13+ style; write code comments in English.
+- Keep `lib/mutator_dart.dart` exports and internal APIs consistent; avoid
+  breaking public API without a clear reason.
+- `mutatorVersion` in `lib/src/report/mte_report.dart` must match the
+  `version` in `pubspec.yaml` (enforced by a test and updated by the release
+  script).
+- Cache/snapshot format changes (`SNAPSHOT_VERSION`, hash inputs) need
+  corresponding tests and, where relevant, migration/legacy handling.
+- Update `README.md`, `doc/`, and `skills/` when CLI flags, configuration,
+  report formats, or user-visible behavior change.
+
+## Release Process
+
+`tool/release.dart` automates releases:
+
+```sh
+dart run tool/release.dart 0.1.2 --dry-run
+dart run tool/release.dart 0.1.2
+```
+
+The script:
+
+1. Preflights a clean, synchronized `main`, a new SemVer version greater than
+   the current one, an unused local/remote tag, and that the version is not
+   already published on pub.dev.
+2. Updates `pubspec.yaml` and `lib/src/report/mte_report.dart`.
+3. Prepends a `CHANGELOG.md` section generated from non-merge commits since the
+   last numeric tag (`chore(release):` commits excluded). If a `## <version>`
+   section already exists, it is kept verbatim for hand-written notes.
+4. Runs date-independent checks: format, analyze, docs, and the test suite
+   (`--skip-tests` to omit tests).
+5. Commits `chore(release): <version>`.
+6. Runs `dart pub publish --dry-run` (must report 0 warnings), then
+   `dart pub publish --force`.
+7. Creates an annotated `<version>` tag (no `v` prefix) and pushes the release
+   commit and tag atomically to `origin/main`.
+
+Options: `--yes`, `--skip-tests`, `--skip-publish`, `--no-push`, `--remote`,
+`--branch`.
+
+**Branch protection caveat:** step 7 pushes the release commit and tag directly
+to `main`. On a protected `main`, run the release script only if you have
+permission to bypass the protection for release pushes. Otherwise, release
+through a pull request:
+
+```sh
+git fetch origin
+git worktree add ../mutator-dart-release-0.1.2 -b release/0.1.2 origin/main
+cd ../mutator-dart-release-0.1.2
+
+# The script requires the current branch to match --branch and to be synced
+# with origin/<branch>, so push the empty branch first.
+git push -u origin release/0.1.2
+dart run tool/release.dart 0.1.2 --skip-publish --no-push --branch release/0.1.2
+git push origin release/0.1.2
+gh pr create --base main --head release/0.1.2 --fill
+
+# After merging the PR on GitHub, tag the merged commit and publish manually:
+git switch main
+git pull --ff-only origin main
+git tag -d 0.1.2   # remove the local preparation tag; it points at the pre-merge commit
+git tag -a 0.1.2 -m "Release 0.1.2"
+git push origin 0.1.2
+dart pub publish --force
+```
+
+Never disable branch protection to force a release. Published versions on
+pub.dev are immutable: never reuse a version number or move/retag a published
+release tag.
