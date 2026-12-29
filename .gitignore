@@ -1,4 +1,5 @@
 # Dart / Pub artifacts
+node_modules/
 .dart_tool/
 .packages
 build/

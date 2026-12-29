@@ -83,18 +83,20 @@ All responses are strictly validated against the discovered inventory and reques
 
 ## Formal Verification & Deterministic Quality Gates
 
-Concurrency and cache safety invariants are formally modeled in TLA+ (`specs/tla/`) and mirrored as executable Dart state-machine tests (`test/formal/`):
+Concurrency and cache safety invariants are formally modeled in executable [Quint](https://github.com/quint-co/quint) specifications (`specs/quint/`). qntgen lowers each spec to a Portable Model IR and generates a Dart state machine plus an MBT harness under `specs/quint/generated/`; CI checks the invariants with `quint run` and replays official Quint ITF traces against the generated models:
 
-| Model | TLA+ Spec | Dart Model Test | Verified Invariants |
+| Model | Quint Spec | Generated Dart Model / MBT Test | Verified Invariants |
 | --- | --- | --- | --- |
-| Sharded Scheduler | [ShardedScheduler.tla](../specs/tla/ShardedScheduler.tla) | [sharded_scheduler_model_test.dart](../test/formal/sharded_scheduler_model_test.dart) | `NoDoubleSettle`, `NoShardDuringPrecheck`, `KillMatrixCombinesAllNonTimeoutShards`, `DeadlineOverrunAtMostInFlight` |
-| Incremental Cache | [IncrementalCache.tla](../specs/tla/IncrementalCache.tla) | [incremental_cache_model_test.dart](../test/formal/incremental_cache_model_test.dart) | `NoStaleVerdictReuse`, `CrashResumeEquivalence`, `AtomicPublishConsistency` |
-| Run Clock | [RunClock.tla](../specs/tla/RunClock.tla) | [run_clock_model_test.dart](../test/formal/run_clock_model_test.dart) | `PausedWhileLoading`, `NoNegativeBudget`, `AtMostOneExpiry` |
-| Span Edit Algebra | — | [span_edit_model_test.dart](../test/formal/span_edit_model_test.dart) | Disjointness, nested wrap preservation, offset monotonicity |
+| Sharded Scheduler | [sharded_scheduler.qnt](../specs/quint/sharded_scheduler.qnt) | [sharded_scheduler.g.dart](../specs/quint/generated/sharded_scheduler/lib/sharded_scheduler.g.dart) / [sharded_scheduler_mbt_test.dart](../specs/quint/generated/sharded_scheduler/test/sharded_scheduler_mbt_test.dart) | `noDoubleSettle`, `noShardDuringPrecheck`, `killMatrixCombinesAllNonTimeoutShards`, `deadlineOverrunAtMostInFlight` (`allJobsSettledOrUnsettled` progress observation) |
+| Incremental Cache | [incremental_cache.qnt](../specs/quint/incremental_cache.qnt) | [incremental_cache.g.dart](../specs/quint/generated/incremental_cache/lib/incremental_cache.g.dart) / [incremental_cache_mbt_test.dart](../specs/quint/generated/incremental_cache/test/incremental_cache_mbt_test.dart) | `noStaleVerdictReuse`, `crashResumeEquivalence`, `atomicPublishConsistency` |
+| Run Clock | [run_clock.qnt](../specs/quint/run_clock.qnt) | [run_clock.g.dart](../specs/quint/generated/run_clock/lib/run_clock.g.dart) / [run_clock_mbt_test.dart](../specs/quint/generated/run_clock/test/run_clock_mbt_test.dart) | `pausedWhileLoading`, `noNegativeBudget`, `atMostOneExpiry` |
+| Span Edit Algebra | — | [span_edit_model_test.dart](../test/formal/span_edit_model_test.dart) (Dart property test) | Disjointness, nested wrap preservation, offset monotonicity |
 
-Run all checks locally:
+Generated formal-model files are deterministic and must not be edited by hand;
+see [specs/quint/README.md](../specs/quint/README.md). Run all checks locally:
 
 ```sh
 dart run tool/verify.dart --stage full
-bash tool/run_tlc.sh
+npm ci --ignore-scripts
+bash tool/run_quint.sh
 ```

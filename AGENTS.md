@@ -22,20 +22,25 @@ Key directories:
   - `tool/run_tests.dart` — unified per-worker test runner.
   - `tool/verify.dart` — staged verification runner.
   - `tool/release.dart` — release automation.
-  - `tool/run_tlc.sh` — TLA+ TLC model checker.
+  - `tool/run_quint.sh` — Quint + qntgen formal verification and regeneration
+    (`--update`).
   - `tool/bootstrap_mutate.dart` — bootstrap mutation gate.
-- `specs/tla/` — TLA+ models checked in CI.
+- `specs/quint/` — executable Quint specifications plus qntgen-generated Dart
+  models and MBT harnesses (`specs/quint/generated/`).
 - `doc/` — user documentation; `skills/` — shipped agent skills.
 - `mutator.yaml` / `mutator.accepted.json` — self-hosting mutation gate config.
 
 ## Toolchain and Setup
 
-The Dart SDK is pinned with mise (`mise.toml` / `mise.lock`, currently Dart
-3.14.5; `pubspec.yaml` requires `>=3.13.0 <4.0.0`).
+The Dart SDK and Node.js are pinned with mise (`mise.toml` / `mise.lock`,
+currently Dart 3.14.5 and Node 24.16.0; `pubspec.yaml` requires
+`>=3.13.0 <4.0.0`). Quint `0.35.1` and qntgen `0.1.0` are pinned in
+`package.json` / `package-lock.json`.
 
 ```sh
-mise install --locked dart
+mise install --locked
 mise exec -- dart pub get
+npm ci --ignore-scripts
 ```
 
 If `dart` is already on `PATH` (e.g. via a matching SDK), the same commands work
@@ -94,14 +99,14 @@ Run the relevant checks before opening or updating a PR. For cross-cutting or
 risky changes, run the full set:
 
 ```sh
-dart format --output=none --set-exit-if-changed lib bin test tool
+dart format --output=none --set-exit-if-changed lib bin test tool specs
 dart analyze --fatal-infos
 dart doc --dry-run
 dart pub publish --dry-run
 dart run tool/run_tests.dart          # full suite, bundled per worker
 dart test test/path/to/test_file.dart  # targeted test(s)
 dart run tool/verify.dart --stage full # comprehensive verification
-bash tool/run_tlc.sh                   # TLA+ specs (requires Java 17 + tla2tools.jar)
+bash tool/run_quint.sh                 # Quint invariants + generated MBT replay
 ```
 
 `dart run tool/run_tests.dart` discovers `test/**/*_test.dart`, bundles test
@@ -116,13 +121,29 @@ CI (`ubuntu-latest`, 2 vCPU, Dart 3.14.5) runs:
 - `gh actions-lock --verify --fail-on-warning`
 - `zizmor --persona=pedantic --strict-collection .github` (pinned and
   SHA-256-verified)
-- format, `dart analyze --fatal-infos`, `dart doc --dry-run`,
-  `dart pub publish --dry-run`
+- format (including `specs`), `dart analyze --fatal-infos`,
+  `dart doc --dry-run`, `dart pub publish --dry-run`
 - `dart run tool/run_tests.dart`
-- `bash tool/run_tlc.sh`
+- `bash tool/run_quint.sh` (Quint invariants, qntgen IR/Dart regeneration diff,
+  and official Quint MBT trace replay)
 - self-hosting mutation gate (`dart run bin/mutator.dart --since origin/main
   --fail-on-survived --max-workers 4`) when the diff against `origin/main` is
   non-empty. The workflow skips the gate for no-op pushes.
+
+Formal-model notes:
+
+- Quint specs live in `specs/quint/*.qnt`; generated Dart models and MBT
+  harnesses live in `specs/quint/generated/` and must not be edited by hand.
+- Use `bash tool/run_quint.sh --update` after changing a spec, and commit the
+  regenerated files with the spec.
+- qntgen supports a subset of Quint; verify new constructs with `qntgen check`
+  (run inside `tool/run_quint.sh`). Keep models deterministic-exhaustive:
+  `init` must assign every state var without reading state, every action must
+  assign every state var once, and `step = any { ... }` branches must call
+  named actions (bind `nondet ... oneOf(Set(...))` inside each branch).
+- Invariants must be plain boolean `val`s so they compile through qntgen and can
+  be checked with `quint run --invariants`; liveness is checked via
+  `--observation` where needed.
 
 Test-writing notes:
 
