@@ -278,7 +278,28 @@ dart run tool/release.dart 0.1.2
 
 The release script verifies a clean, synchronized `main`, an unused version/tag, and that the version is not already on pub.dev. It updates `pubspec.yaml` and `lib/src/report/mte_report.dart`, prepends a `CHANGELOG.md` section generated from commits since the last tag (unless a `## <version>` section already exists, in which case it is kept as written), runs format/analyze/docs/tests, commits `chore(release): <version>`, runs `dart pub publish --force`, then creates an annotated `<version>` tag and pushes the commit and tag atomically. Use `--yes`, `--skip-tests`, `--skip-publish`, or `--no-push` when needed.
 
-Because the script pushes the release commit and tag directly to `main`, protected branches require a maintainer with bypass permission. If direct pushes are not allowed, use a release branch: push the branch first, run the script with `--skip-publish --no-push --branch <release-branch>`, open and merge a PR, then delete the local preparation tag, recreate the annotated `<version>` tag on the merged commit, push it, and run `dart pub publish --force` (see [AGENTS.md](AGENTS.md) for the full recipe).
+Because the script pushes the release commit and tag directly to `main`, protected branches require a maintainer with bypass permission. If direct pushes are not allowed, use a release branch. The script defaults to `--branch main` and requires the selected branch to already exist on the remote at the same commit, so push the release branch before running the script and pass `--branch <release-branch>`:
+
+```sh
+git push -u origin release/0.1.2
+dart run tool/release.dart 0.1.2 --skip-publish --no-push --branch release/0.1.2
+git push origin release/0.1.2
+gh pr create --base main --head release/0.1.2 --fill
+```
+
+After merging the PR, the script's local preparation tag still points to the pre-merge commit. Delete it, recreate it on the merged commit, push the tag, and publish. Run the `main` commands from the original worktree where `main` is checked out:
+
+```sh
+cd /path/to/original/main-worktree
+git switch main
+git pull --ff-only origin main
+git tag -d 0.1.2
+git tag -a 0.1.2 -m "Release 0.1.2"
+git push origin 0.1.2
+dart pub publish --force
+```
+
+See [AGENTS.md](AGENTS.md) for the full release recipe.
 
 ---
 

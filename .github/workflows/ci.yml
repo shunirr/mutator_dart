@@ -3,33 +3,7 @@ name: ci
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - 'README.md'
-      - 'CHANGELOG.md'
-      - 'CONTRIBUTING.md'
-      - 'SECURITY.md'
-      - 'AGENTS.md'
-      - 'doc/**'
-      - 'LICENSE*'
-      - '.gitignore'
-      - '.github/ISSUE_TEMPLATE/**'
-      - '.github/PULL_REQUEST_TEMPLATE/**'
-      - '.github/PULL_REQUEST_TEMPLATE.md'
-      - '.github/dependabot.yml'
   pull_request:
-    paths-ignore:
-      - 'README.md'
-      - 'CHANGELOG.md'
-      - 'CONTRIBUTING.md'
-      - 'SECURITY.md'
-      - 'AGENTS.md'
-      - 'doc/**'
-      - 'LICENSE*'
-      - '.gitignore'
-      - '.github/ISSUE_TEMPLATE/**'
-      - '.github/PULL_REQUEST_TEMPLATE/**'
-      - '.github/PULL_REQUEST_TEMPLATE.md'
-      - '.github/dependabot.yml'
 
 permissions: {}
 
@@ -38,6 +12,64 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 
 jobs:
+  changes:
+    name: Classify changed files
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      run-verification: ${{ steps.filter.outputs.run-verification }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check whether verification is needed
+        id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            base_sha="$PR_BASE_SHA"
+          else
+            base_sha="$BEFORE_SHA"
+          fi
+
+          if [[ -z "$base_sha" || "$base_sha" =~ ^0+$ ]]; then
+            echo "run-verification=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          mapfile -d '' -t changed_paths < <(git diff --name-only --no-renames -z "$base_sha" "$HEAD_SHA")
+          if ((${#changed_paths[@]} == 0)); then
+            echo "run-verification=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          run_verification=false
+          for path in "${changed_paths[@]}"; do
+            case "$path" in
+              skills/*)
+                run_verification=true
+                break
+                ;;
+              *.md|doc/*|LICENSE*|*/LICENSE*|.gitignore|.github/ISSUE_TEMPLATE/*|.github/PULL_REQUEST_TEMPLATE/*|.github/PULL_REQUEST_TEMPLATE.md|.github/dependabot.yml)
+                ;;
+              *)
+                run_verification=true
+                break
+                ;;
+            esac
+          done
+
+          echo "run-verification=$run_verification" >> "$GITHUB_OUTPUT"
+
   verify-lockfile:
     name: Verify Actions lockfile
     runs-on: ubuntu-slim
@@ -100,6 +132,8 @@ jobs:
 
   verify:
     name: Format, analyze, package, and test
+    needs: changes
+    if: needs.changes.outputs.run-verification == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -140,6 +174,8 @@ jobs:
 
   formal:
     name: Quint formal verification and MBT
+    needs: changes
+    if: needs.changes.outputs.run-verification == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -184,6 +220,8 @@ jobs:
 
   mutation:
     name: Self-hosting mutation gate
+    needs: changes
+    if: needs.changes.outputs.run-verification == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -220,3 +258,37 @@ jobs:
           fi
         env:
           CI: 'true'
+
+  required-checks:
+    name: Required checks gate
+    if: always()
+    needs: [changes, verify-lockfile, zizmor, verify, formal, mutation]
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Confirm required checks passed
+        env:
+          RUN_VERIFICATION: ${{ needs.changes.outputs.run-verification }}
+          LOCKFILE_RESULT: ${{ needs.verify-lockfile.result }}
+          SECURITY_RESULT: ${{ needs.zizmor.result }}
+          VERIFY_RESULT: ${{ needs.verify.result }}
+          FORMAL_RESULT: ${{ needs.formal.result }}
+          MUTATION_RESULT: ${{ needs.mutation.result }}
+        run: |
+          if [[ "$LOCKFILE_RESULT" != "success" || "$SECURITY_RESULT" != "success" ]]; then
+            echo "Lockfile verification and workflow security audit must pass."
+            exit 1
+          fi
+
+          if [[ "$RUN_VERIFICATION" == "false" ]]; then
+            echo "Only non-behavioral documentation files changed; expensive verification jobs were skipped."
+            exit 0
+          fi
+
+          if [[ "$VERIFY_RESULT" != "success" || "$FORMAL_RESULT" != "success" || "$MUTATION_RESULT" != "success" ]]; then
+            echo "One or more verification jobs did not pass."
+            exit 1
+          fi
+
+          echo "All required checks passed."
