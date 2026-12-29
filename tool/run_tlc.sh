@@ -24,6 +24,16 @@ if [[ ! -f "$TLA_JAR" ]]; then
   echo "TLA+ tools jar was not found: $TLA_JAR" >&2
   exit 1
 fi
+if [[ -n "${TLA_JAR_SHA256:-}" ]]; then
+  if command -v sha256sum >/dev/null 2>&1; then
+    printf '%s  %s\n' "$TLA_JAR_SHA256" "$TLA_JAR" | sha256sum -c -
+  elif command -v shasum >/dev/null 2>&1; then
+    printf '%s  %s\n' "$TLA_JAR_SHA256" "$TLA_JAR" | shasum -a 256 -c -
+  else
+    echo "sha256sum/shasum is required to verify TLA_JAR_SHA256." >&2
+    exit 1
+  fi
+fi
 
 TLC_META_DIR="$(mktemp -d "${TMPDIR:-/tmp}/mutator-tlc.XXXXXX")"
 trap 'python3 -c '\''import shutil, sys; shutil.rmtree(sys.argv[1], ignore_errors=True)'\'' "$TLC_META_DIR"' EXIT
