@@ -3,13 +3,39 @@ name: ci
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'README.md'
+      - 'CHANGELOG.md'
+      - 'CONTRIBUTING.md'
+      - 'SECURITY.md'
+      - 'AGENTS.md'
+      - 'doc/**'
+      - 'LICENSE*'
+      - '.gitignore'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/PULL_REQUEST_TEMPLATE/**'
+      - '.github/PULL_REQUEST_TEMPLATE.md'
+      - '.github/dependabot.yml'
   pull_request:
+    paths-ignore:
+      - 'README.md'
+      - 'CHANGELOG.md'
+      - 'CONTRIBUTING.md'
+      - 'SECURITY.md'
+      - 'AGENTS.md'
+      - 'doc/**'
+      - 'LICENSE*'
+      - '.gitignore'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/PULL_REQUEST_TEMPLATE/**'
+      - '.github/PULL_REQUEST_TEMPLATE.md'
+      - '.github/dependabot.yml'
 
 permissions: {}
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 
 jobs:
   verify-lockfile:
@@ -73,7 +99,7 @@ jobs:
           "${tmp_dir}/zizmor" --persona=pedantic --strict-collection .github
 
   verify:
-    name: Format, analyze, test, Quint, and mutation gate
+    name: Format, analyze, package, and test
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -87,7 +113,46 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
         with:
-          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Dart SDK
+        uses: dart-lang/setup-dart@v1.9.0
+        with:
+          sdk: '3.14.5'
+
+      - name: Install Dart dependencies
+        run: dart pub get
+
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed lib bin test tool specs
+
+      - name: Analyze
+        run: dart analyze --fatal-infos
+
+      - name: Check documentation comments
+        run: dart doc --dry-run
+
+      - name: Validate pub package layout
+        run: dart pub publish --dry-run
+
+      - name: Run tests
+        run: dart run tool/run_tests.dart
+
+  formal:
+    name: Quint formal verification and MBT
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@v2.24.1
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
           persist-credentials: false
 
       - name: Set up Dart SDK
@@ -114,23 +179,34 @@ jobs:
       - name: Install Quint and qntgen
         run: npm ci --ignore-scripts
 
-      - name: Check formatting
-        run: dart format --output=none --set-exit-if-changed lib bin test tool specs
-
-      - name: Analyze
-        run: dart analyze --fatal-infos
-
-      - name: Check documentation comments
-        run: dart doc --dry-run
-
-      - name: Validate pub package layout
-        run: dart pub publish --dry-run
-
-      - name: Run tests
-        run: dart run tool/run_tests.dart
-
       - name: Formal verification (Quint)
         run: bash tool/run_quint.sh
+
+  mutation:
+    name: Self-hosting mutation gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@v2.24.1
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Dart SDK
+        uses: dart-lang/setup-dart@v1.9.0
+        with:
+          sdk: '3.14.5'
+
+      - name: Install Dart dependencies
+        run: dart pub get
 
       - name: Ensure origin/main is available
         run: git fetch --no-tags origin main:refs/remotes/origin/main || true
