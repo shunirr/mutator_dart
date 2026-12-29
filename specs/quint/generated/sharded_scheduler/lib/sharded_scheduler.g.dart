@@ -3,7 +3,7 @@
 // quintVersion: 0.35.1
 // irVersion: 0.2
 // generatorVersion: 0.1.0
-// fingerprint: 7d42d21aa6544669bef9392c7e1df17c6c6849e4dce37e9646b7945a78168f4a
+// fingerprint: 74c96370a533897520172a7426b7ac870bdffe924ce2ef1af70f390536bc922f
 // ignore_for_file: dead_code, no_leading_underscores_for_local_identifiers
 
 BigInt _qntgenDiv(BigInt left, BigInt right) {
@@ -20,34 +20,12 @@ BigInt _qntgenMod(BigInt left, BigInt right) {
   return left.remainder(right);
 }
 
-BigInt _qntgenPow(BigInt base, BigInt exponent) {
-  if (exponent < BigInt.zero) {
-    throw StateError(
-      'Quint exponentiation is undefined for a negative exponent',
-    );
-  }
-  if (base == BigInt.zero && exponent == BigInt.zero) {
-    throw StateError('Quint 0^0 is undefined');
-  }
-  var result = BigInt.one;
-  var factor = base;
-  var remaining = exponent;
-  while (remaining > BigInt.zero) {
-    if (remaining.isOdd) {
-      result *= factor;
-    }
-    remaining = remaining ~/ BigInt.from(2);
-    if (remaining > BigInt.zero) {
-      factor *= factor;
-    }
-  }
-  return result;
-}
+BigInt bitAt(BigInt mask, BigInt index) => ((index == BigInt.zero)
+    ? _qntgenMod(mask, BigInt.parse('2'))
+    : _qntgenMod(_qntgenDiv(mask, BigInt.parse('2')), BigInt.parse('2')));
 
-BigInt bitAt(BigInt mask, BigInt index) => _qntgenMod(
-  _qntgenDiv(mask, _qntgenPow(BigInt.parse('2'), index)),
-  BigInt.parse('2'),
-);
+BigInt shardMaskBit(BigInt index) =>
+    ((index == BigInt.zero) ? BigInt.one : BigInt.parse('2'));
 
 BigInt countBits(BigInt mask) =>
     (bitAt(mask, BigInt.zero) + bitAt(mask, BigInt.one));
@@ -627,7 +605,7 @@ final class ShardedSchedulerMachine {
                                 BigInt.parse('2'))) &&
                         !(state.deadline)));
               return ((_p0 == "j1")
-                  ? (state.started1 + _qntgenPow(BigInt.parse('2'), _p1))
+                  ? (state.started1 + shardMaskBit(_p1))
                   : state.started1);
             })(),
             started2: (() {
@@ -655,7 +633,7 @@ final class ShardedSchedulerMachine {
                                 BigInt.parse('2'))) &&
                         !(state.deadline)));
               return ((_p0 == "j2")
-                  ? (state.started2 + _qntgenPow(BigInt.parse('2'), _p1))
+                  ? (state.started2 + shardMaskBit(_p1))
                   : state.started2);
             })(),
             inFlight1: (() {
@@ -683,7 +661,7 @@ final class ShardedSchedulerMachine {
                                 BigInt.parse('2'))) &&
                         !(state.deadline)));
               return ((_p0 == "j1")
-                  ? (state.inFlight1 + _qntgenPow(BigInt.parse('2'), _p1))
+                  ? (state.inFlight1 + shardMaskBit(_p1))
                   : state.inFlight1);
             })(),
             inFlight2: (() {
@@ -711,7 +689,7 @@ final class ShardedSchedulerMachine {
                                 BigInt.parse('2'))) &&
                         !(state.deadline)));
               return ((_p0 == "j2")
-                  ? (state.inFlight2 + _qntgenPow(BigInt.parse('2'), _p1))
+                  ? (state.inFlight2 + shardMaskBit(_p1))
                   : state.inFlight2);
             })(),
             seen1: (() {
@@ -1017,8 +995,7 @@ final class ShardedSchedulerMachine {
                         ? state.seen1
                         : ((bitAt(state.seen1, _p1) == BigInt.one)
                               ? state.seen1
-                              : (state.seen1 +
-                                    _qntgenPow(BigInt.parse('2'), _p1))))
+                              : (state.seen1 + shardMaskBit(_p1))))
                   : state.seen1);
               return (() {
                 final _l3 = ((_p0 == "j2")
@@ -1026,16 +1003,15 @@ final class ShardedSchedulerMachine {
                           ? state.seen2
                           : ((bitAt(state.seen2, _p1) == BigInt.one)
                                 ? state.seen2
-                                : (state.seen2 +
-                                      _qntgenPow(BigInt.parse('2'), _p1))))
+                                : (state.seen2 + shardMaskBit(_p1))))
                     : state.seen2);
                 return (() {
                   final _l4 = ((_p0 == "j1")
-                      ? (state.inFlight1 - _qntgenPow(BigInt.parse('2'), _p1))
+                      ? (state.inFlight1 - shardMaskBit(_p1))
                       : state.inFlight1);
                   return (() {
                     final _l5 = ((_p0 == "j2")
-                        ? (state.inFlight2 - _qntgenPow(BigInt.parse('2'), _p1))
+                        ? (state.inFlight2 - shardMaskBit(_p1))
                         : state.inFlight2);
                     return (() {
                       final _l6 = (countBits(_l2) == BigInt.parse('2'));
@@ -1133,8 +1109,7 @@ final class ShardedSchedulerMachine {
                             ? state.seen1
                             : ((bitAt(state.seen1, _p1) == BigInt.one)
                                   ? state.seen1
-                                  : (state.seen1 +
-                                        _qntgenPow(BigInt.parse('2'), _p1))))
+                                  : (state.seen1 + shardMaskBit(_p1))))
                       : state.seen1);
                   return (() {
                     final _l17 = ((_p0 == "j2")
@@ -1142,18 +1117,15 @@ final class ShardedSchedulerMachine {
                               ? state.seen2
                               : ((bitAt(state.seen2, _p1) == BigInt.one)
                                     ? state.seen2
-                                    : (state.seen2 +
-                                          _qntgenPow(BigInt.parse('2'), _p1))))
+                                    : (state.seen2 + shardMaskBit(_p1))))
                         : state.seen2);
                     return (() {
                       final _l18 = ((_p0 == "j1")
-                          ? (state.inFlight1 -
-                                _qntgenPow(BigInt.parse('2'), _p1))
+                          ? (state.inFlight1 - shardMaskBit(_p1))
                           : state.inFlight1);
                       return (() {
                         final _l19 = ((_p0 == "j2")
-                            ? (state.inFlight2 -
-                                  _qntgenPow(BigInt.parse('2'), _p1))
+                            ? (state.inFlight2 - shardMaskBit(_p1))
                             : state.inFlight2);
                         return (() {
                           final _l20 = (countBits(_l16) == BigInt.parse('2'));
@@ -1255,8 +1227,7 @@ final class ShardedSchedulerMachine {
                             ? state.seen1
                             : ((bitAt(state.seen1, _p1) == BigInt.one)
                                   ? state.seen1
-                                  : (state.seen1 +
-                                        _qntgenPow(BigInt.parse('2'), _p1))))
+                                  : (state.seen1 + shardMaskBit(_p1))))
                       : state.seen1);
                   return (() {
                     final _l31 = ((_p0 == "j2")
@@ -1264,18 +1235,15 @@ final class ShardedSchedulerMachine {
                               ? state.seen2
                               : ((bitAt(state.seen2, _p1) == BigInt.one)
                                     ? state.seen2
-                                    : (state.seen2 +
-                                          _qntgenPow(BigInt.parse('2'), _p1))))
+                                    : (state.seen2 + shardMaskBit(_p1))))
                         : state.seen2);
                     return (() {
                       final _l32 = ((_p0 == "j1")
-                          ? (state.inFlight1 -
-                                _qntgenPow(BigInt.parse('2'), _p1))
+                          ? (state.inFlight1 - shardMaskBit(_p1))
                           : state.inFlight1);
                       return (() {
                         final _l33 = ((_p0 == "j2")
-                            ? (state.inFlight2 -
-                                  _qntgenPow(BigInt.parse('2'), _p1))
+                            ? (state.inFlight2 - shardMaskBit(_p1))
                             : state.inFlight2);
                         return (() {
                           final _l34 = (countBits(_l30) == BigInt.parse('2'));
@@ -1379,8 +1347,7 @@ final class ShardedSchedulerMachine {
                             ? state.seen1
                             : ((bitAt(state.seen1, _p1) == BigInt.one)
                                   ? state.seen1
-                                  : (state.seen1 +
-                                        _qntgenPow(BigInt.parse('2'), _p1))))
+                                  : (state.seen1 + shardMaskBit(_p1))))
                       : state.seen1);
                   return (() {
                     final _l46 = ((_p0 == "j2")
@@ -1388,18 +1355,15 @@ final class ShardedSchedulerMachine {
                               ? state.seen2
                               : ((bitAt(state.seen2, _p1) == BigInt.one)
                                     ? state.seen2
-                                    : (state.seen2 +
-                                          _qntgenPow(BigInt.parse('2'), _p1))))
+                                    : (state.seen2 + shardMaskBit(_p1))))
                         : state.seen2);
                     return (() {
                       final _l47 = ((_p0 == "j1")
-                          ? (state.inFlight1 -
-                                _qntgenPow(BigInt.parse('2'), _p1))
+                          ? (state.inFlight1 - shardMaskBit(_p1))
                           : state.inFlight1);
                       return (() {
                         final _l48 = ((_p0 == "j2")
-                            ? (state.inFlight2 -
-                                  _qntgenPow(BigInt.parse('2'), _p1))
+                            ? (state.inFlight2 - shardMaskBit(_p1))
                             : state.inFlight2);
                         return (() {
                           final _l49 = (countBits(_l45) == BigInt.parse('2'));
@@ -1503,8 +1467,7 @@ final class ShardedSchedulerMachine {
                             ? state.seen1
                             : ((bitAt(state.seen1, _p1) == BigInt.one)
                                   ? state.seen1
-                                  : (state.seen1 +
-                                        _qntgenPow(BigInt.parse('2'), _p1))))
+                                  : (state.seen1 + shardMaskBit(_p1))))
                       : state.seen1);
                   return (() {
                     final _l61 = ((_p0 == "j2")
@@ -1512,18 +1475,15 @@ final class ShardedSchedulerMachine {
                               ? state.seen2
                               : ((bitAt(state.seen2, _p1) == BigInt.one)
                                     ? state.seen2
-                                    : (state.seen2 +
-                                          _qntgenPow(BigInt.parse('2'), _p1))))
+                                    : (state.seen2 + shardMaskBit(_p1))))
                         : state.seen2);
                     return (() {
                       final _l62 = ((_p0 == "j1")
-                          ? (state.inFlight1 -
-                                _qntgenPow(BigInt.parse('2'), _p1))
+                          ? (state.inFlight1 - shardMaskBit(_p1))
                           : state.inFlight1);
                       return (() {
                         final _l63 = ((_p0 == "j2")
-                            ? (state.inFlight2 -
-                                  _qntgenPow(BigInt.parse('2'), _p1))
+                            ? (state.inFlight2 - shardMaskBit(_p1))
                             : state.inFlight2);
                         return (() {
                           final _l64 = (countBits(_l60) == BigInt.parse('2'));
@@ -1625,8 +1585,7 @@ final class ShardedSchedulerMachine {
                             ? state.seen1
                             : ((bitAt(state.seen1, _p1) == BigInt.one)
                                   ? state.seen1
-                                  : (state.seen1 +
-                                        _qntgenPow(BigInt.parse('2'), _p1))))
+                                  : (state.seen1 + shardMaskBit(_p1))))
                       : state.seen1);
                   return (() {
                     final _l75 = ((_p0 == "j2")
@@ -1634,18 +1593,15 @@ final class ShardedSchedulerMachine {
                               ? state.seen2
                               : ((bitAt(state.seen2, _p1) == BigInt.one)
                                     ? state.seen2
-                                    : (state.seen2 +
-                                          _qntgenPow(BigInt.parse('2'), _p1))))
+                                    : (state.seen2 + shardMaskBit(_p1))))
                         : state.seen2);
                     return (() {
                       final _l76 = ((_p0 == "j1")
-                          ? (state.inFlight1 -
-                                _qntgenPow(BigInt.parse('2'), _p1))
+                          ? (state.inFlight1 - shardMaskBit(_p1))
                           : state.inFlight1);
                       return (() {
                         final _l77 = ((_p0 == "j2")
-                            ? (state.inFlight2 -
-                                  _qntgenPow(BigInt.parse('2'), _p1))
+                            ? (state.inFlight2 - shardMaskBit(_p1))
                             : state.inFlight2);
                         return (() {
                           final _l78 = (countBits(_l74) == BigInt.parse('2'));
@@ -1747,8 +1703,7 @@ final class ShardedSchedulerMachine {
                             ? state.seen1
                             : ((bitAt(state.seen1, _p1) == BigInt.one)
                                   ? state.seen1
-                                  : (state.seen1 +
-                                        _qntgenPow(BigInt.parse('2'), _p1))))
+                                  : (state.seen1 + shardMaskBit(_p1))))
                       : state.seen1);
                   return (() {
                     final _l89 = ((_p0 == "j2")
@@ -1756,18 +1711,15 @@ final class ShardedSchedulerMachine {
                               ? state.seen2
                               : ((bitAt(state.seen2, _p1) == BigInt.one)
                                     ? state.seen2
-                                    : (state.seen2 +
-                                          _qntgenPow(BigInt.parse('2'), _p1))))
+                                    : (state.seen2 + shardMaskBit(_p1))))
                         : state.seen2);
                     return (() {
                       final _l90 = ((_p0 == "j1")
-                          ? (state.inFlight1 -
-                                _qntgenPow(BigInt.parse('2'), _p1))
+                          ? (state.inFlight1 - shardMaskBit(_p1))
                           : state.inFlight1);
                       return (() {
                         final _l91 = ((_p0 == "j2")
-                            ? (state.inFlight2 -
-                                  _qntgenPow(BigInt.parse('2'), _p1))
+                            ? (state.inFlight2 - shardMaskBit(_p1))
                             : state.inFlight2);
                         return (() {
                           final _l92 = (countBits(_l88) == BigInt.parse('2'));
@@ -1869,8 +1821,7 @@ final class ShardedSchedulerMachine {
                             ? state.seen1
                             : ((bitAt(state.seen1, _p1) == BigInt.one)
                                   ? state.seen1
-                                  : (state.seen1 +
-                                        _qntgenPow(BigInt.parse('2'), _p1))))
+                                  : (state.seen1 + shardMaskBit(_p1))))
                       : state.seen1);
                   return (() {
                     final _l103 = ((_p0 == "j2")
@@ -1878,18 +1829,15 @@ final class ShardedSchedulerMachine {
                               ? state.seen2
                               : ((bitAt(state.seen2, _p1) == BigInt.one)
                                     ? state.seen2
-                                    : (state.seen2 +
-                                          _qntgenPow(BigInt.parse('2'), _p1))))
+                                    : (state.seen2 + shardMaskBit(_p1))))
                         : state.seen2);
                     return (() {
                       final _l104 = ((_p0 == "j1")
-                          ? (state.inFlight1 -
-                                _qntgenPow(BigInt.parse('2'), _p1))
+                          ? (state.inFlight1 - shardMaskBit(_p1))
                           : state.inFlight1);
                       return (() {
                         final _l105 = ((_p0 == "j2")
-                            ? (state.inFlight2 -
-                                  _qntgenPow(BigInt.parse('2'), _p1))
+                            ? (state.inFlight2 - shardMaskBit(_p1))
                             : state.inFlight2);
                         return (() {
                           final _l106 = (countBits(_l102) == BigInt.parse('2'));
@@ -1994,8 +1942,7 @@ final class ShardedSchedulerMachine {
                             ? state.seen1
                             : ((bitAt(state.seen1, _p1) == BigInt.one)
                                   ? state.seen1
-                                  : (state.seen1 +
-                                        _qntgenPow(BigInt.parse('2'), _p1))))
+                                  : (state.seen1 + shardMaskBit(_p1))))
                       : state.seen1);
                   return (() {
                     final _l117 = ((_p0 == "j2")
@@ -2003,18 +1950,15 @@ final class ShardedSchedulerMachine {
                               ? state.seen2
                               : ((bitAt(state.seen2, _p1) == BigInt.one)
                                     ? state.seen2
-                                    : (state.seen2 +
-                                          _qntgenPow(BigInt.parse('2'), _p1))))
+                                    : (state.seen2 + shardMaskBit(_p1))))
                         : state.seen2);
                     return (() {
                       final _l118 = ((_p0 == "j1")
-                          ? (state.inFlight1 -
-                                _qntgenPow(BigInt.parse('2'), _p1))
+                          ? (state.inFlight1 - shardMaskBit(_p1))
                           : state.inFlight1);
                       return (() {
                         final _l119 = ((_p0 == "j2")
-                            ? (state.inFlight2 -
-                                  _qntgenPow(BigInt.parse('2'), _p1))
+                            ? (state.inFlight2 - shardMaskBit(_p1))
                             : state.inFlight2);
                         return (() {
                           final _l120 = (countBits(_l116) == BigInt.parse('2'));
@@ -2091,10 +2035,7 @@ final class ShardedSchedulerMachine {
                                                       ((_p0 == "j2") && _l124);
                                                   return ((_p0 == "j1")
                                                       ? (state.inFlight1 -
-                                                            _qntgenPow(
-                                                              BigInt.parse('2'),
-                                                              _p1,
-                                                            ))
+                                                            shardMaskBit(_p1))
                                                       : state.inFlight1);
                                                 })();
                                               })();
@@ -2125,8 +2066,7 @@ final class ShardedSchedulerMachine {
                             ? state.seen1
                             : ((bitAt(state.seen1, _p1) == BigInt.one)
                                   ? state.seen1
-                                  : (state.seen1 +
-                                        _qntgenPow(BigInt.parse('2'), _p1))))
+                                  : (state.seen1 + shardMaskBit(_p1))))
                       : state.seen1);
                   return (() {
                     final _l131 = ((_p0 == "j2")
@@ -2134,18 +2074,15 @@ final class ShardedSchedulerMachine {
                               ? state.seen2
                               : ((bitAt(state.seen2, _p1) == BigInt.one)
                                     ? state.seen2
-                                    : (state.seen2 +
-                                          _qntgenPow(BigInt.parse('2'), _p1))))
+                                    : (state.seen2 + shardMaskBit(_p1))))
                         : state.seen2);
                     return (() {
                       final _l132 = ((_p0 == "j1")
-                          ? (state.inFlight1 -
-                                _qntgenPow(BigInt.parse('2'), _p1))
+                          ? (state.inFlight1 - shardMaskBit(_p1))
                           : state.inFlight1);
                       return (() {
                         final _l133 = ((_p0 == "j2")
-                            ? (state.inFlight2 -
-                                  _qntgenPow(BigInt.parse('2'), _p1))
+                            ? (state.inFlight2 - shardMaskBit(_p1))
                             : state.inFlight2);
                         return (() {
                           final _l134 = (countBits(_l130) == BigInt.parse('2'));
@@ -2222,10 +2159,7 @@ final class ShardedSchedulerMachine {
                                                       ((_p0 == "j2") && _l138);
                                                   return ((_p0 == "j2")
                                                       ? (state.inFlight2 -
-                                                            _qntgenPow(
-                                                              BigInt.parse('2'),
-                                                              _p1,
-                                                            ))
+                                                            shardMaskBit(_p1))
                                                       : state.inFlight2);
                                                 })();
                                               })();
@@ -2256,8 +2190,7 @@ final class ShardedSchedulerMachine {
                             ? state.seen1
                             : ((bitAt(state.seen1, _p1) == BigInt.one)
                                   ? state.seen1
-                                  : (state.seen1 +
-                                        _qntgenPow(BigInt.parse('2'), _p1))))
+                                  : (state.seen1 + shardMaskBit(_p1))))
                       : state.seen1);
                   return (() {
                     final _l145 = ((_p0 == "j2")
@@ -2265,18 +2198,15 @@ final class ShardedSchedulerMachine {
                               ? state.seen2
                               : ((bitAt(state.seen2, _p1) == BigInt.one)
                                     ? state.seen2
-                                    : (state.seen2 +
-                                          _qntgenPow(BigInt.parse('2'), _p1))))
+                                    : (state.seen2 + shardMaskBit(_p1))))
                         : state.seen2);
                     return (() {
                       final _l146 = ((_p0 == "j1")
-                          ? (state.inFlight1 -
-                                _qntgenPow(BigInt.parse('2'), _p1))
+                          ? (state.inFlight1 - shardMaskBit(_p1))
                           : state.inFlight1);
                       return (() {
                         final _l147 = ((_p0 == "j2")
-                            ? (state.inFlight2 -
-                                  _qntgenPow(BigInt.parse('2'), _p1))
+                            ? (state.inFlight2 - shardMaskBit(_p1))
                             : state.inFlight2);
                         return (() {
                           final _l148 = (countBits(_l144) == BigInt.parse('2'));
@@ -2381,8 +2311,7 @@ final class ShardedSchedulerMachine {
                             ? state.seen1
                             : ((bitAt(state.seen1, _p1) == BigInt.one)
                                   ? state.seen1
-                                  : (state.seen1 +
-                                        _qntgenPow(BigInt.parse('2'), _p1))))
+                                  : (state.seen1 + shardMaskBit(_p1))))
                       : state.seen1);
                   return (() {
                     final _l159 = ((_p0 == "j2")
@@ -2390,18 +2319,15 @@ final class ShardedSchedulerMachine {
                               ? state.seen2
                               : ((bitAt(state.seen2, _p1) == BigInt.one)
                                     ? state.seen2
-                                    : (state.seen2 +
-                                          _qntgenPow(BigInt.parse('2'), _p1))))
+                                    : (state.seen2 + shardMaskBit(_p1))))
                         : state.seen2);
                     return (() {
                       final _l160 = ((_p0 == "j1")
-                          ? (state.inFlight1 -
-                                _qntgenPow(BigInt.parse('2'), _p1))
+                          ? (state.inFlight1 - shardMaskBit(_p1))
                           : state.inFlight1);
                       return (() {
                         final _l161 = ((_p0 == "j2")
-                            ? (state.inFlight2 -
-                                  _qntgenPow(BigInt.parse('2'), _p1))
+                            ? (state.inFlight2 - shardMaskBit(_p1))
                             : state.inFlight2);
                         return (() {
                           final _l162 = (countBits(_l158) == BigInt.parse('2'));
@@ -2506,8 +2432,7 @@ final class ShardedSchedulerMachine {
                             ? state.seen1
                             : ((bitAt(state.seen1, _p1) == BigInt.one)
                                   ? state.seen1
-                                  : (state.seen1 +
-                                        _qntgenPow(BigInt.parse('2'), _p1))))
+                                  : (state.seen1 + shardMaskBit(_p1))))
                       : state.seen1);
                   return (() {
                     final _l173 = ((_p0 == "j2")
@@ -2515,18 +2440,15 @@ final class ShardedSchedulerMachine {
                               ? state.seen2
                               : ((bitAt(state.seen2, _p1) == BigInt.one)
                                     ? state.seen2
-                                    : (state.seen2 +
-                                          _qntgenPow(BigInt.parse('2'), _p1))))
+                                    : (state.seen2 + shardMaskBit(_p1))))
                         : state.seen2);
                     return (() {
                       final _l174 = ((_p0 == "j1")
-                          ? (state.inFlight1 -
-                                _qntgenPow(BigInt.parse('2'), _p1))
+                          ? (state.inFlight1 - shardMaskBit(_p1))
                           : state.inFlight1);
                       return (() {
                         final _l175 = ((_p0 == "j2")
-                            ? (state.inFlight2 -
-                                  _qntgenPow(BigInt.parse('2'), _p1))
+                            ? (state.inFlight2 - shardMaskBit(_p1))
                             : state.inFlight2);
                         return (() {
                           final _l176 = (countBits(_l172) == BigInt.parse('2'));
@@ -2631,8 +2553,7 @@ final class ShardedSchedulerMachine {
                             ? state.seen1
                             : ((bitAt(state.seen1, _p1) == BigInt.one)
                                   ? state.seen1
-                                  : (state.seen1 +
-                                        _qntgenPow(BigInt.parse('2'), _p1))))
+                                  : (state.seen1 + shardMaskBit(_p1))))
                       : state.seen1);
                   return (() {
                     final _l188 = ((_p0 == "j2")
@@ -2640,18 +2561,15 @@ final class ShardedSchedulerMachine {
                               ? state.seen2
                               : ((bitAt(state.seen2, _p1) == BigInt.one)
                                     ? state.seen2
-                                    : (state.seen2 +
-                                          _qntgenPow(BigInt.parse('2'), _p1))))
+                                    : (state.seen2 + shardMaskBit(_p1))))
                         : state.seen2);
                     return (() {
                       final _l189 = ((_p0 == "j1")
-                          ? (state.inFlight1 -
-                                _qntgenPow(BigInt.parse('2'), _p1))
+                          ? (state.inFlight1 - shardMaskBit(_p1))
                           : state.inFlight1);
                       return (() {
                         final _l190 = ((_p0 == "j2")
-                            ? (state.inFlight2 -
-                                  _qntgenPow(BigInt.parse('2'), _p1))
+                            ? (state.inFlight2 - shardMaskBit(_p1))
                             : state.inFlight2);
                         return (() {
                           final _l191 = (countBits(_l187) == BigInt.parse('2'));
@@ -2756,8 +2674,7 @@ final class ShardedSchedulerMachine {
                             ? state.seen1
                             : ((bitAt(state.seen1, _p1) == BigInt.one)
                                   ? state.seen1
-                                  : (state.seen1 +
-                                        _qntgenPow(BigInt.parse('2'), _p1))))
+                                  : (state.seen1 + shardMaskBit(_p1))))
                       : state.seen1);
                   return (() {
                     final _l203 = ((_p0 == "j2")
@@ -2765,18 +2682,15 @@ final class ShardedSchedulerMachine {
                               ? state.seen2
                               : ((bitAt(state.seen2, _p1) == BigInt.one)
                                     ? state.seen2
-                                    : (state.seen2 +
-                                          _qntgenPow(BigInt.parse('2'), _p1))))
+                                    : (state.seen2 + shardMaskBit(_p1))))
                         : state.seen2);
                     return (() {
                       final _l204 = ((_p0 == "j1")
-                          ? (state.inFlight1 -
-                                _qntgenPow(BigInt.parse('2'), _p1))
+                          ? (state.inFlight1 - shardMaskBit(_p1))
                           : state.inFlight1);
                       return (() {
                         final _l205 = ((_p0 == "j2")
-                            ? (state.inFlight2 -
-                                  _qntgenPow(BigInt.parse('2'), _p1))
+                            ? (state.inFlight2 - shardMaskBit(_p1))
                             : state.inFlight2);
                         return (() {
                           final _l206 = (countBits(_l202) == BigInt.parse('2'));
@@ -2883,8 +2797,7 @@ final class ShardedSchedulerMachine {
                             ? state.seen1
                             : ((bitAt(state.seen1, _p1) == BigInt.one)
                                   ? state.seen1
-                                  : (state.seen1 +
-                                        _qntgenPow(BigInt.parse('2'), _p1))))
+                                  : (state.seen1 + shardMaskBit(_p1))))
                       : state.seen1);
                   return (() {
                     final _l218 = ((_p0 == "j2")
@@ -2892,18 +2805,15 @@ final class ShardedSchedulerMachine {
                               ? state.seen2
                               : ((bitAt(state.seen2, _p1) == BigInt.one)
                                     ? state.seen2
-                                    : (state.seen2 +
-                                          _qntgenPow(BigInt.parse('2'), _p1))))
+                                    : (state.seen2 + shardMaskBit(_p1))))
                         : state.seen2);
                     return (() {
                       final _l219 = ((_p0 == "j1")
-                          ? (state.inFlight1 -
-                                _qntgenPow(BigInt.parse('2'), _p1))
+                          ? (state.inFlight1 - shardMaskBit(_p1))
                           : state.inFlight1);
                       return (() {
                         final _l220 = ((_p0 == "j2")
-                            ? (state.inFlight2 -
-                                  _qntgenPow(BigInt.parse('2'), _p1))
+                            ? (state.inFlight2 - shardMaskBit(_p1))
                             : state.inFlight2);
                         return (() {
                           final _l221 = (countBits(_l217) == BigInt.parse('2'));
@@ -3010,8 +2920,7 @@ final class ShardedSchedulerMachine {
                             ? state.seen1
                             : ((bitAt(state.seen1, _p1) == BigInt.one)
                                   ? state.seen1
-                                  : (state.seen1 +
-                                        _qntgenPow(BigInt.parse('2'), _p1))))
+                                  : (state.seen1 + shardMaskBit(_p1))))
                       : state.seen1);
                   return (() {
                     final _l233 = ((_p0 == "j2")
@@ -3019,18 +2928,15 @@ final class ShardedSchedulerMachine {
                               ? state.seen2
                               : ((bitAt(state.seen2, _p1) == BigInt.one)
                                     ? state.seen2
-                                    : (state.seen2 +
-                                          _qntgenPow(BigInt.parse('2'), _p1))))
+                                    : (state.seen2 + shardMaskBit(_p1))))
                         : state.seen2);
                     return (() {
                       final _l234 = ((_p0 == "j1")
-                          ? (state.inFlight1 -
-                                _qntgenPow(BigInt.parse('2'), _p1))
+                          ? (state.inFlight1 - shardMaskBit(_p1))
                           : state.inFlight1);
                       return (() {
                         final _l235 = ((_p0 == "j2")
-                            ? (state.inFlight2 -
-                                  _qntgenPow(BigInt.parse('2'), _p1))
+                            ? (state.inFlight2 - shardMaskBit(_p1))
                             : state.inFlight2);
                         return (() {
                           final _l236 = (countBits(_l232) == BigInt.parse('2'));
@@ -3138,8 +3044,7 @@ final class ShardedSchedulerMachine {
                             ? state.seen1
                             : ((bitAt(state.seen1, _p1) == BigInt.one)
                                   ? state.seen1
-                                  : (state.seen1 +
-                                        _qntgenPow(BigInt.parse('2'), _p1))))
+                                  : (state.seen1 + shardMaskBit(_p1))))
                       : state.seen1);
                   return (() {
                     final _l248 = ((_p0 == "j2")
@@ -3147,18 +3052,15 @@ final class ShardedSchedulerMachine {
                               ? state.seen2
                               : ((bitAt(state.seen2, _p1) == BigInt.one)
                                     ? state.seen2
-                                    : (state.seen2 +
-                                          _qntgenPow(BigInt.parse('2'), _p1))))
+                                    : (state.seen2 + shardMaskBit(_p1))))
                         : state.seen2);
                     return (() {
                       final _l249 = ((_p0 == "j1")
-                          ? (state.inFlight1 -
-                                _qntgenPow(BigInt.parse('2'), _p1))
+                          ? (state.inFlight1 - shardMaskBit(_p1))
                           : state.inFlight1);
                       return (() {
                         final _l250 = ((_p0 == "j2")
-                            ? (state.inFlight2 -
-                                  _qntgenPow(BigInt.parse('2'), _p1))
+                            ? (state.inFlight2 - shardMaskBit(_p1))
                             : state.inFlight2);
                         return (() {
                           final _l251 = (countBits(_l247) == BigInt.parse('2'));
@@ -3266,8 +3168,7 @@ final class ShardedSchedulerMachine {
                             ? state.seen1
                             : ((bitAt(state.seen1, _p1) == BigInt.one)
                                   ? state.seen1
-                                  : (state.seen1 +
-                                        _qntgenPow(BigInt.parse('2'), _p1))))
+                                  : (state.seen1 + shardMaskBit(_p1))))
                       : state.seen1);
                   return (() {
                     final _l263 = ((_p0 == "j2")
@@ -3275,18 +3176,15 @@ final class ShardedSchedulerMachine {
                               ? state.seen2
                               : ((bitAt(state.seen2, _p1) == BigInt.one)
                                     ? state.seen2
-                                    : (state.seen2 +
-                                          _qntgenPow(BigInt.parse('2'), _p1))))
+                                    : (state.seen2 + shardMaskBit(_p1))))
                         : state.seen2);
                     return (() {
                       final _l264 = ((_p0 == "j1")
-                          ? (state.inFlight1 -
-                                _qntgenPow(BigInt.parse('2'), _p1))
+                          ? (state.inFlight1 - shardMaskBit(_p1))
                           : state.inFlight1);
                       return (() {
                         final _l265 = ((_p0 == "j2")
-                            ? (state.inFlight2 -
-                                  _qntgenPow(BigInt.parse('2'), _p1))
+                            ? (state.inFlight2 - shardMaskBit(_p1))
                             : state.inFlight2);
                         return (() {
                           final _l266 = (countBits(_l262) == BigInt.parse('2'));
@@ -3391,8 +3289,7 @@ final class ShardedSchedulerMachine {
                             ? state.seen1
                             : ((bitAt(state.seen1, _p1) == BigInt.one)
                                   ? state.seen1
-                                  : (state.seen1 +
-                                        _qntgenPow(BigInt.parse('2'), _p1))))
+                                  : (state.seen1 + shardMaskBit(_p1))))
                       : state.seen1);
                   return (() {
                     final _l277 = ((_p0 == "j2")
@@ -3400,18 +3297,15 @@ final class ShardedSchedulerMachine {
                               ? state.seen2
                               : ((bitAt(state.seen2, _p1) == BigInt.one)
                                     ? state.seen2
-                                    : (state.seen2 +
-                                          _qntgenPow(BigInt.parse('2'), _p1))))
+                                    : (state.seen2 + shardMaskBit(_p1))))
                         : state.seen2);
                     return (() {
                       final _l278 = ((_p0 == "j1")
-                          ? (state.inFlight1 -
-                                _qntgenPow(BigInt.parse('2'), _p1))
+                          ? (state.inFlight1 - shardMaskBit(_p1))
                           : state.inFlight1);
                       return (() {
                         final _l279 = ((_p0 == "j2")
-                            ? (state.inFlight2 -
-                                  _qntgenPow(BigInt.parse('2'), _p1))
+                            ? (state.inFlight2 - shardMaskBit(_p1))
                             : state.inFlight2);
                         return (() {
                           final _l280 = (countBits(_l276) == BigInt.parse('2'));
@@ -3517,8 +3411,7 @@ final class ShardedSchedulerMachine {
                             ? state.seen1
                             : ((bitAt(state.seen1, _p1) == BigInt.one)
                                   ? state.seen1
-                                  : (state.seen1 +
-                                        _qntgenPow(BigInt.parse('2'), _p1))))
+                                  : (state.seen1 + shardMaskBit(_p1))))
                       : state.seen1);
                   return (() {
                     final _l291 = ((_p0 == "j2")
@@ -3526,18 +3419,15 @@ final class ShardedSchedulerMachine {
                               ? state.seen2
                               : ((bitAt(state.seen2, _p1) == BigInt.one)
                                     ? state.seen2
-                                    : (state.seen2 +
-                                          _qntgenPow(BigInt.parse('2'), _p1))))
+                                    : (state.seen2 + shardMaskBit(_p1))))
                         : state.seen2);
                     return (() {
                       final _l292 = ((_p0 == "j1")
-                          ? (state.inFlight1 -
-                                _qntgenPow(BigInt.parse('2'), _p1))
+                          ? (state.inFlight1 - shardMaskBit(_p1))
                           : state.inFlight1);
                       return (() {
                         final _l293 = ((_p0 == "j2")
-                            ? (state.inFlight2 -
-                                  _qntgenPow(BigInt.parse('2'), _p1))
+                            ? (state.inFlight2 - shardMaskBit(_p1))
                             : state.inFlight2);
                         return (() {
                           final _l294 = (countBits(_l290) == BigInt.parse('2'));

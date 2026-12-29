@@ -32,10 +32,10 @@ Key directories:
 
 ## Toolchain and Setup
 
-The Dart SDK and Node.js are pinned with mise (`mise.toml` / `mise.lock`,
-currently Dart 3.14.5 and Node 24.16.0; `pubspec.yaml` requires
-`>=3.13.0 <4.0.0`). Quint `0.35.1` and qntgen `0.1.0` are pinned in
-`package.json` / `package-lock.json`.
+The Dart SDK, Node.js, and Java are pinned with mise (`mise.toml` /
+`mise.lock`, currently Dart 3.14.5, Node 24.16.0, and Temurin 21.0.13+9;
+`pubspec.yaml` requires `>=3.13.0 <4.0.0`). Quint `0.35.1` and qntgen `0.1.0`
+are pinned in `package.json` / `package-lock.json`.
 
 ```sh
 mise install --locked
@@ -106,7 +106,7 @@ dart pub publish --dry-run
 dart run tool/run_tests.dart          # full suite, bundled per worker
 dart test test/path/to/test_file.dart  # targeted test(s)
 dart run tool/verify.dart --stage full # comprehensive verification
-bash tool/run_quint.sh                 # Quint invariants + generated MBT replay
+bash tool/run_quint.sh                 # Quint simulation, Apalache bounded checks, generated MBT replay
 ```
 
 `dart run tool/run_tests.dart` discovers `test/**/*_test.dart`, bundles test
@@ -124,8 +124,10 @@ CI (`ubuntu-latest`, 2 vCPU, Dart 3.14.5) runs:
 - format (including `specs`), `dart analyze --fatal-infos`,
   `dart doc --dry-run`, `dart pub publish --dry-run`
 - `dart run tool/run_tests.dart`
-- `bash tool/run_quint.sh` (Quint invariants, qntgen IR/Dart regeneration diff,
-  and official Quint MBT trace replay)
+- `bash tool/run_quint.sh` (Quint simulation and observations, Apalache
+  invariant checks through 30 steps for the run clock/cache models and 10 for
+  the scheduler, qntgen IR/Dart regeneration diff, and official Quint MBT trace
+  replay)
 - self-hosting mutation gate (`dart run bin/mutator.dart --since origin/main
   --fail-on-survived --max-workers 4`) when the diff against `origin/main` is
   non-empty. The workflow skips the gate for no-op pushes.
@@ -142,8 +144,10 @@ Formal-model notes:
   assign every state var once, and `step = any { ... }` branches must call
   named actions (bind `nondet ... oneOf(Set(...))` inside each branch).
 - Invariants must be plain boolean `val`s so they compile through qntgen and can
-  be checked with `quint run --invariants`; liveness is checked via
-  `--observation` where needed.
+  be checked with both `quint run --invariants` and `quint verify --invariants`.
+  CI's Apalache checks are bounded to 30 steps for the run clock/cache models
+  and 10 for the scheduler; `quint run` is randomized simulation, and
+  `--observation` searches for a witness rather than proving liveness.
 
 Test-writing notes:
 

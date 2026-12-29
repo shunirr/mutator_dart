@@ -4,7 +4,10 @@ module sharded_scheduler {
   // Job/shard sets are represented by two-bit integer masks (bit 0 = s1,
   // bit 1 = s2) to fit qntgen's executable subset.
   pure def bitAt(mask: int, index: int): int =
-    (mask / (2 ^ index)) % 2
+    if (index == 0) mask % 2 else (mask / 2) % 2
+
+  pure def shardMaskBit(index: int): int =
+    if (index == 0) 1 else 2
 
   pure def countBits(mask: int): int =
     bitAt(mask, 0) + bitAt(mask, 1)
@@ -183,16 +186,16 @@ module sharded_scheduler {
       nextShard1' = if (job == "j1") nextShard1 + 1 else nextShard1,
       nextShard2' = if (job == "j2") nextShard2 + 1 else nextShard2,
       started1' = if (job == "j1")
-        started1 + (2 ^ shardIndex)
+        started1 + shardMaskBit(shardIndex)
         else started1,
       started2' = if (job == "j2")
-        started2 + (2 ^ shardIndex)
+        started2 + shardMaskBit(shardIndex)
         else started2,
       inFlight1' = if (job == "j1")
-        inFlight1 + (2 ^ shardIndex)
+        inFlight1 + shardMaskBit(shardIndex)
         else inFlight1,
       inFlight2' = if (job == "j2")
-        inFlight2 + (2 ^ shardIndex)
+        inFlight2 + shardMaskBit(shardIndex)
         else inFlight2,
       seen1' = seen1,
       seen2' = seen2,
@@ -220,20 +223,20 @@ module sharded_scheduler {
         seen1
         else (if (bitAt(seen1, shardIndex) == 1)
           seen1
-          else seen1 + (2 ^ shardIndex)))
+          else seen1 + shardMaskBit(shardIndex)))
       else seen1
     val newSeen2 = if (job == "j2")
       (if (phase2 == "settled")
         seen2
         else (if (bitAt(seen2, shardIndex) == 1)
           seen2
-          else seen2 + (2 ^ shardIndex)))
+          else seen2 + shardMaskBit(shardIndex)))
       else seen2
     val remaining1 = if (job == "j1")
-      inFlight1 - (2 ^ shardIndex)
+      inFlight1 - shardMaskBit(shardIndex)
       else inFlight1
     val remaining2 = if (job == "j2")
-      inFlight2 - (2 ^ shardIndex)
+      inFlight2 - shardMaskBit(shardIndex)
       else inFlight2
     val allObserved1 = countBits(newSeen1) == 2
     val allObserved2 = countBits(newSeen2) == 2
@@ -292,10 +295,10 @@ module sharded_scheduler {
       started1' = started1,
       started2' = started2,
       inFlight1' = if (job == "j1")
-        inFlight1 - (2 ^ shardIndex)
+        inFlight1 - shardMaskBit(shardIndex)
         else inFlight1,
       inFlight2' = if (job == "j2")
-        inFlight2 - (2 ^ shardIndex)
+        inFlight2 - shardMaskBit(shardIndex)
         else inFlight2,
       seen1' = newSeen1,
       seen2' = newSeen2,

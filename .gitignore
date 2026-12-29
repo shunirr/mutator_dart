@@ -1,6 +1,7 @@
 # Dart / Pub artifacts
 node_modules/
 .dart_tool/
+_apalache-out/
 .packages
 build/
 doc/api/

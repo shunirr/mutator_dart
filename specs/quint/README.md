@@ -16,9 +16,12 @@ harness, which are checked against official Quint traces.
 The toolchain is pinned in the repository root:
 
 - Node.js `24.16.0` via [mise.toml](../../mise.toml) / [mise.lock](../../mise.lock)
+- Temurin Java `21.0.13+9` via [mise.toml](../../mise.toml) / [mise.lock](../../mise.lock)
 - `@informalsystems/quint` `0.35.1` and `@shunirr/qntgen` `0.1.0` via
   [package.json](../../package.json) / [package-lock.json](../../package-lock.json)
   (`npm ci --ignore-scripts`)
+- Apalache `0.62.4`, downloaded by the verification script and checked against
+  its pinned SHA-256 before extraction
 - `qntgen_dart` / `qntgen_mbt` `^0.1.0` as Dart dev dependencies
 
 Generated files carry `// GENERATED CODE - DO NOT MODIFY BY HAND.` headers with
@@ -32,11 +35,14 @@ npm ci --ignore-scripts
 bash tool/run_quint.sh
 ```
 
-The script checks each spec's invariants with `quint run`, checks qntgen's
-supported subset, compiles Portable Model IR, regenerates Dart into a temp
-directory and diffs it against the committed generated files, generates
+The script checks each spec's invariants with randomized `quint run` simulation
+and with Apalache via `quint verify`. The bounds are 30 steps for the run clock
+and incremental cache, and 10 steps for the sharded scheduler. It checks
+qntgen's supported subset, compiles Portable Model IR, regenerates Dart into a
+temp directory and diffs it against the committed generated files, generates
 official `quint run --mbt` ITF traces, and replays them through the generated
-Dart state machines with `qntgen_mbt`.
+Dart state machines with `qntgen_mbt`. The Apalache checks establish the
+invariants only for executions up to their configured bounds.
 
 To regenerate the committed Dart models and MBT harnesses after editing a
 spec:

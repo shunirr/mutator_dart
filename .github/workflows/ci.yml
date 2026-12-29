@@ -101,6 +101,13 @@ jobs:
           node-version: '24.16.0'
           cache: npm
 
+      - name: Set up Java for Apalache
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21.0.13+9'
+          verify-signature: true
+
       - name: Install Dart dependencies
         run: dart pub get
 
