@@ -1,0 +1,12 @@
+{
+  "name": "mutator-dart-formal-tooling",
+  "private": true,
+  "description": "Pinned Quint and qntgen toolchain for mutator_dart formal specifications",
+  "devDependencies": {
+    "@informalsystems/quint": "0.35.1",
+    "@shunirr/qntgen": "0.1.0"
+  },
+  "overrides": {
+    "tar": "8.2.3"
+  }
+}

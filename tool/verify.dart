@@ -63,7 +63,7 @@ Future<void> main(List<String> arguments) async {
 
   // 1. Format check across existing Dart source directories
   final formatDirs = <String>[
-    for (final dir in const <String>['lib', 'bin', 'test', 'tool'])
+    for (final dir in const <String>['lib', 'bin', 'test', 'tool', 'specs'])
       if (Directory(dir).existsSync()) dir,
   ];
   if (!await _runStep('dart format', dartExe, <String>[
@@ -167,6 +167,14 @@ Future<void> main(List<String> arguments) async {
         if (!await _runStep('dart test (formal)', dartExe, const <String>[
           'test',
           'test/formal',
+        ])) {
+          exitCode = 1;
+          return;
+        }
+      }
+      if (File('tool/run_quint.sh').existsSync()) {
+        if (!await _runStep('Quint formal verification', 'bash', const <String>[
+          'tool/run_quint.sh',
         ])) {
           exitCode = 1;
           return;

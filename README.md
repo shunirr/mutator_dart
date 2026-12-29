@@ -19,7 +19,7 @@ Because results are cached by **position-independent function scope hash**, **te
 - **Static analysis & equivalence proving**: Uses `package:analyzer` to detect `CompileError` mutants before running tests (`--typecheck`) and proves sound null-safety equivalences (such as `?.` on non-nullable receivers).
 - **Weak mutation & smart skip rules**: Short-circuits covered mutants that no test reaches with a differing value (`notInfected`), suppresses logging-only *arid* code (`--no-arid` to disable), and optionally skips likely loop hangs (`--skip-hangs`), coarse subsumed mutants (`--skip-subsumed`), or uses minimal relational operators (`--minimal-relational`).
 - **Rich reporters & CI gates**: `text`, `json` (`mutation-testing-elements` schema v2), `html`, `agent` (compact JSON on stdout for coding agents), `simplify`, GitHub Actions annotations, quality gates (`--threshold-break`, `--fail-on-survived`, `--critical`), CI sharding (`--shard`), and kill-matrix analysis (`--kill-matrix`).
-- **Crash-safe checkpoints & formal verification**: SQLite checkpointing (`.resume.sqlite`) lets interrupted runs resume without redoing finished mutants, backed by TLA+ specifications (`specs/tla/`) and executable formal model tests (`test/formal/`).
+- **Crash-safe checkpoints & formal verification**: SQLite checkpointing (`.resume.sqlite`) lets interrupted runs resume without redoing finished mutants, backed by executable Quint specifications (`specs/quint/`) with qntgen-generated Dart models and official-Quint MBT conformance traces.
 
 ---
 
@@ -28,6 +28,7 @@ Because results are cached by **position-independent function scope hash**, **te
 - **Dart SDK**: `>=3.13.0 <4.0.0` (tested on Dart `3.14.5`)
 - **Flutter SDK**: required only when testing Flutter packages with `--runner flutter-test` (or `auto` on a Flutter project)
 - **Git**: required for `--since`, `--watch` Git defaults, and `--shared-cache`
+- **Node.js 24.16.0 + npm**: required only for Quint formal verification and qntgen regeneration (`specs/quint/`)
 - Target packages must have resolved dependencies (`.dart_tool/package_config.json` via `dart pub get` or `flutter pub get`).
 
 ---
@@ -227,7 +228,7 @@ Example GitHub Actions step running diff-driven mutation testing on pull request
 
 - [Configuration & CLI Reference](doc/configuration.md) — `mutator.yaml` / `mutator.json`, all CLI flags, directives, `mutator.accepted.json`, and JSON schemas ([mutator.config.schema.json](schema/mutator.config.schema.json), [selection.schema.json](schema/selection.schema.json))
 - [Mutators & Plugins Guide](doc/mutators-and-plugins.md) — all 22 built-in mutators, opt-in plugins, skip rules, and writing custom mutators/ignorers
-- [Runners, Caching & Architecture](doc/runners-and-architecture.md) — `dart-test`, `flutter-test`, `dart-kernel`, `external` protocol v1, snapshot/checkpoint architecture, and TLA+ formal verification
+- [Runners, Caching & Architecture](doc/runners-and-architecture.md) — `dart-test`, `flutter-test`, `dart-kernel`, `external` protocol v1, snapshot/checkpoint architecture, and Quint formal verification
 - [Agent Skills](skills/mutator/SKILL.md) — shipped skills for AI coding agents ([mutator](skills/mutator/SKILL.md), [mutation-test-loop](skills/mutation-test-loop/SKILL.md))
 
 ---
@@ -236,27 +237,28 @@ Example GitHub Actions step running diff-driven mutation testing on pull request
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution workflow and [AGENTS.md](AGENTS.md) for coding-agent instructions. `main` is protected: work in a worktree/branch, open a PR, and merge it through GitHub.
 
-If you use [mise](https://mise.jdx.dev/), install the pinned Dart toolchain from [mise.toml](mise.toml) and [mise.lock](mise.lock):
+If you use [mise](https://mise.jdx.dev/), install the pinned Dart and Node toolchains from [mise.toml](mise.toml) and [mise.lock](mise.lock):
 
 ```sh
-mise install --locked dart
+mise install --locked
 ```
 
-Run formatting, strict static analysis, and the full test suite (including property-based tests and executable formal models):
+Run formatting, strict static analysis, and the full test suite (including property-based tests):
 
 ```sh
-dart format --output=none --set-exit-if-changed lib bin test tool
+dart format --output=none --set-exit-if-changed lib bin test tool specs
 dart analyze --fatal-infos
 dart test
 # Faster: bundle test files into one generated entrypoint per worker process.
 dart run tool/run_tests.dart
 ```
 
-Run the unified verification script or TLA+ TLC model checker:
+Run the unified verification script or Quint formal verification:
 
 ```sh
 dart run tool/verify.dart --stage full
-bash tool/run_tlc.sh
+npm ci --ignore-scripts
+bash tool/run_quint.sh
 ```
 
 Run the self-hosting mutation gate (as configured in [mutator.yaml](mutator.yaml) and [mutator.accepted.json](mutator.accepted.json)):

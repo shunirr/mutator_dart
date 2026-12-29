@@ -6,12 +6,15 @@ requests, verification, and releases. Coding agents should also read
 
 ## Setup
 
-The Dart SDK is pinned with [mise](https://mise.jdx.dev/) (Dart 3.14.5;
-`pubspec.yaml` requires `>=3.13.0 <4.0.0`):
+The Dart SDK and Node.js are pinned with [mise](https://mise.jdx.dev/) (Dart
+3.14.5; `pubspec.yaml` requires `>=3.13.0 <4.0.0`; Node 24.16.0 for Quint
+formal verification). Quint/qntgen are pinned in `package.json` /
+`package-lock.json`:
 
 ```sh
-mise install --locked dart
+mise install --locked
 dart pub get
+npm ci --ignore-scripts
 ```
 
 Without mise, use a compatible Dart 3.13+ SDK and run `dart pub get`.
@@ -56,7 +59,7 @@ through a pull request.
 Run these before opening or updating a PR:
 
 ```sh
-dart format --output=none --set-exit-if-changed lib bin test tool
+dart format --output=none --set-exit-if-changed lib bin test tool specs
 dart analyze --fatal-infos
 dart doc --dry-run
 dart run tool/run_tests.dart
@@ -71,7 +74,7 @@ For broader verification, run:
 
 ```sh
 dart run tool/verify.dart --stage full
-bash tool/run_tlc.sh   # requires Java 17 and tla2tools.jar; see the script
+bash tool/run_quint.sh   # Quint invariants + generated MBT replay; see specs/quint/README.md
 ```
 
 Notes for contributors:
@@ -82,6 +85,9 @@ Notes for contributors:
 - Keep `mutatorVersion` in `lib/src/report/mte_report.dart` in sync with
   `pubspec.yaml` (there is a test for this).
 - Update `README.md`, `doc/`, and `skills/` for user-visible changes.
+- Quint specs live in `specs/quint/`; after editing one, run
+  `bash tool/run_quint.sh --update` and commit the regenerated files under
+  `specs/quint/generated/` (do not edit generated files by hand).
 
 ## Pull Request Expectations
 
