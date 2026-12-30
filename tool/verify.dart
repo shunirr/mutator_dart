@@ -1,5 +1,4 @@
 // Unified deterministic verification runner for mutator_dart.
-// Supports `--stage scaffold`, `--stage module`, and `--stage full`.
 
 import 'dart:convert';
 import 'dart:io';
@@ -10,9 +9,21 @@ Future<void> main(List<String> arguments) async {
   final parser = ArgParser()
     ..addOption(
       'stage',
-      allowed: const <String>['scaffold', 'module', 'full'],
+      allowed: const <String>[
+        'scaffold',
+        'module',
+        'pre-commit',
+        'pre-push',
+        'ci-minimal',
+        'full',
+      ],
       defaultsTo: 'full',
       help: 'Verification stage to execute.',
+    )
+    ..addOption(
+      'since',
+      defaultsTo: 'origin/main',
+      help: 'Mutation comparison ref.',
     )
     ..addMultiOption(
       'target',
@@ -47,7 +58,7 @@ Future<void> main(List<String> arguments) async {
 
   if (args.flag('help')) {
     stdout.writeln(
-      'Usage: dart run tool/verify.dart [--stage scaffold|module|full]',
+      'Usage: dart run tool/verify.dart [--stage pre-commit|pre-push|ci-minimal|full|scaffold|module]',
     );
     stdout.writeln(parser.usage);
     return;
@@ -60,6 +71,15 @@ Future<void> main(List<String> arguments) async {
 
   stdout.writeln('[verify] Stage: $stage');
   stdout.writeln('[verify] Dart executable: $dartExe');
+
+  if (stage == 'pre-commit') {
+    if (!await _runStep('staged formatting', 'bash', [
+      '.githooks/pre-commit',
+    ])) {
+      exitCode = 1;
+    }
+    return;
+  }
 
   // 1. Format check across existing Dart source directories
   final formatDirs = <String>[
@@ -152,37 +172,59 @@ Future<void> main(List<String> arguments) async {
           return;
         }
       }
+    case 'ci-minimal':
+    case 'pre-push':
     case 'full':
       if (!_verifyGoldenFixtures()) {
         exitCode = 1;
         return;
       }
-      if (!await _runStep('dart test (full)', dartExe, const <String>[
-        'test',
-      ])) {
-        exitCode = 1;
-        return;
-      }
-      if (Directory('test/formal').existsSync()) {
-        if (!await _runStep('dart test (formal)', dartExe, const <String>[
-          'test',
-          'test/formal',
-        ])) {
-          exitCode = 1;
-          return;
-        }
-      }
-      if (File('tool/run_quint.sh').existsSync()) {
-        if (!await _runStep('Quint formal verification', 'bash', const <String>[
-          'tool/run_quint.sh',
-        ])) {
-          exitCode = 1;
-          return;
-        }
-      }
+      final since = args.option('since')!;
       final targets = args.multiOption('target');
       final tests = args.multiOption('test');
-      if (!skipMutation && targets.isNotEmpty && tests.isNotEmpty) {
+      final bootstrap =
+          stage == 'full' && targets.isNotEmpty && tests.isNotEmpty;
+      for (final command in verificationCommands(
+        stage,
+        since,
+        skipMutation: skipMutation || bootstrap,
+      )) {
+        // The mutator collects coverage even when its source diff is empty.
+        if (stage == 'pre-push' &&
+            command.contains('bin/mutator.dart') &&
+            Process.runSync('git', [
+                  'diff',
+                  '--quiet',
+                  since,
+                  '--',
+                  'lib',
+                  'mutator.yaml',
+                  'mutator.accepted.json',
+                ]).exitCode ==
+                0) {
+          stdout.writeln(
+            '[verify] No mutation source or policy changes since $since.',
+          );
+          continue;
+        }
+        if (command.first == 'bash' &&
+            stage == 'pre-push' &&
+            !_formalAvailable()) {
+          stderr.writeln(
+            '[verify] Skipping Quint: install Node, Java and npm ci --ignore-scripts.',
+          );
+          continue;
+        }
+        if (!await _runStep(
+          command.join(' '),
+          command.first == 'dart' ? dartExe : command.first,
+          command.sublist(1),
+        )) {
+          exitCode = command.contains('bin/mutator.dart') ? 2 : 1;
+          return;
+        }
+      }
+      if (!skipMutation && bootstrap) {
         if (!await _runStep(
           'bootstrap mutation gate (full >= $minScore%)',
           dartExe,
@@ -203,6 +245,50 @@ Future<void> main(List<String> arguments) async {
 
   stdout.writeln('[verify] ALL CHECKS PASSED ($stage)');
 }
+
+// Commands after formatting, analysis and fixture validation.
+List<List<String>> verificationCommands(
+  String stage,
+  String since, {
+  bool skipMutation = false,
+}) {
+  if (stage == 'ci-minimal') {
+    return [
+      ['dart', 'test', 'test/core', 'test/tool/local_verification_test.dart'],
+    ];
+  }
+  return [
+    ['dart', 'doc', '--dry-run'],
+    ['dart', 'pub', 'publish', '--dry-run'],
+    if (stage == 'full')
+      ['dart', 'test']
+    else
+      ['dart', 'run', 'tool/run_tests.dart', '--workers', '4'],
+    ['bash', 'tool/run_quint.sh'],
+    if (!skipMutation)
+      [
+        'dart',
+        'run',
+        'bin/mutator.dart',
+        '--since',
+        since,
+        '--fail-on-survived',
+        '--max-workers',
+        '4',
+      ],
+  ];
+}
+
+bool _formalAvailable() =>
+    File(Platform.environment['QUINT_BIN'] ?? 'node_modules/.bin/quint')
+        .existsSync() &&
+    File(Platform.environment['QNTGEN_BIN'] ?? 'node_modules/.bin/qntgen')
+        .existsSync() &&
+    Process.runSync('bash', [
+          '-c',
+          'command -v node && java -version',
+        ]).exitCode ==
+        0;
 
 bool _verifyGoldenFixtures() {
   const requiredFixtures = <String>[

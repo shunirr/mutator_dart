@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+[[ ${SKIP_LOCAL_HOOKS:-} != 1 ]] || exit 0
+verify=false
+while read -r local_ref tip remote_ref base; do
+  [[ "$tip" =~ ^0+$ ]] && continue
+  tip=$(git rev-parse "$tip^{commit}")
+  if [[ "$base" =~ ^0+$ ]]; then
+    base=$(git merge-base origin/main "$tip" || true)
+  fi
+  changed=$(bash tool/behavioral_diff.sh "$base" "$tip")
+  [[ "$changed" == true ]] || continue
+  if [[ "$tip" != "$(git rev-parse HEAD)" ]]; then
+    echo "Check out $local_ref before pushing behavioral changes to $remote_ref." >&2
+    exit 1
+  fi
+  verify=true
+done
+if [[ "$verify" == true ]]; then
+  if [[ -n "$(git status --porcelain --untracked-files=normal)" ]]; then
+    echo "Commit outstanding changes before verifying the pushed tree." >&2
+    exit 1
+  fi
+  # Nested fixture repositories must not inherit the caller's Git directory.
+  unset $(git rev-parse --local-env-vars)
+  exec dart run tool/verify.dart --stage pre-push
+fi

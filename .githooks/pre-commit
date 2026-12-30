@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+[[ ${SKIP_LOCAL_HOOKS:-} != 1 ]] || exit 0
+# Format the index even when a file has unstaged edits.
+paths=$(mktemp)
+trap 'rm -f "$paths"' EXIT
+git diff --cached --name-only --diff-filter=ACMRT --no-renames -z -- '*.dart' >"$paths"
+while IFS= read -r -d '' path; do
+  git show ":$path" | dart format --stdin-name="$path" --output=none --set-exit-if-changed
+done <"$paths"

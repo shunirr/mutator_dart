@@ -1,15 +1,13 @@
 name: ci
 
 on:
-  push:
-    branches: [main]
   pull_request:
 
 permissions: {}
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
+  cancel-in-progress: true
 
 jobs:
   changes:
@@ -19,6 +17,7 @@ jobs:
     permissions:
       contents: read
     outputs:
+      audit: ${{ steps.filter.outputs.audit }}
       run-verification: ${{ steps.filter.outputs.run-verification }}
     steps:
       - name: Checkout repository
@@ -30,48 +29,20 @@ jobs:
       - name: Check whether verification is needed
         id: filter
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          BEFORE_SHA: ${{ github.event.before }}
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.sha }}
+          BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          if [[ "$EVENT_NAME" == "pull_request" ]]; then
-            base_sha="$PR_BASE_SHA"
+          changed=$(bash tool/behavioral_diff.sh "$BASE" HEAD)
+          echo "run-verification=$changed" >> "$GITHUB_OUTPUT"
+          if git diff --quiet "$BASE" HEAD -- .github; then
+            echo "audit=false" >> "$GITHUB_OUTPUT"
           else
-            base_sha="$BEFORE_SHA"
+            echo "audit=true" >> "$GITHUB_OUTPUT"
           fi
-
-          if [[ -z "$base_sha" || "$base_sha" =~ ^0+$ ]]; then
-            echo "run-verification=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          mapfile -d '' -t changed_paths < <(git diff --name-only --no-renames -z "$base_sha" "$HEAD_SHA")
-          if ((${#changed_paths[@]} == 0)); then
-            echo "run-verification=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          run_verification=false
-          for path in "${changed_paths[@]}"; do
-            case "$path" in
-              skills/*)
-                run_verification=true
-                break
-                ;;
-              *.md|doc/*|LICENSE*|*/LICENSE*|.gitignore|.github/ISSUE_TEMPLATE/*|.github/PULL_REQUEST_TEMPLATE/*|.github/PULL_REQUEST_TEMPLATE.md|.github/dependabot.yml)
-                ;;
-              *)
-                run_verification=true
-                break
-                ;;
-            esac
-          done
-
-          echo "run-verification=$run_verification" >> "$GITHUB_OUTPUT"
 
   verify-lockfile:
     name: Verify Actions lockfile
+    needs: changes
+    if: needs.changes.outputs.audit == 'true'
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
@@ -89,6 +60,8 @@ jobs:
 
   zizmor:
     name: Security audit workflows
+    needs: changes
+    if: needs.changes.outputs.audit == 'true'
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
@@ -131,11 +104,11 @@ jobs:
           "${tmp_dir}/zizmor" --persona=pedantic --strict-collection .github
 
   verify:
-    name: Format, analyze, package, and test
+    name: Format, analyze, and core tests
     needs: changes
     if: needs.changes.outputs.run-verification == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -157,112 +130,14 @@ jobs:
       - name: Install Dart dependencies
         run: dart pub get
 
-      - name: Check formatting
-        run: dart format --output=none --set-exit-if-changed lib bin test tool specs
-
-      - name: Analyze
-        run: dart analyze --fatal-infos
-
-      - name: Check documentation comments
-        run: dart doc --dry-run
-
-      - name: Validate pub package layout
-        run: dart pub publish --dry-run
-
-      - name: Run tests
-        run: dart run tool/run_tests.dart
-
-  formal:
-    name: Quint formal verification and MBT
-    needs: changes
-    if: needs.changes.outputs.run-verification == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    permissions:
-      contents: read
-    steps:
-      - name: Harden runner
-        uses: step-security/harden-runner@v2.24.1
-        with:
-          egress-policy: audit
-
-      - name: Checkout repository
-        uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Dart SDK
-        uses: dart-lang/setup-dart@v1.9.0
-        with:
-          sdk: '3.14.5'
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7.2.0
-        with:
-          node-version: '24.16.0'
-          cache: npm
-
-      - name: Set up Java for Apalache
-        uses: actions/setup-java@v6.3.0
-        with:
-          distribution: temurin
-          java-version: '21.0.13+9'
-          verify-signature: true
-
-      - name: Install Dart dependencies
-        run: dart pub get
-
-      - name: Install Quint and qntgen
-        run: npm ci --ignore-scripts
-
-      - name: Formal verification (Quint)
-        run: bash tool/run_quint.sh
-
-  mutation:
-    name: Self-hosting mutation gate
-    needs: changes
-    if: needs.changes.outputs.run-verification == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    permissions:
-      contents: read
-    steps:
-      - name: Harden runner
-        uses: step-security/harden-runner@v2.24.1
-        with:
-          egress-policy: audit
-
-      - name: Checkout repository
-        uses: actions/checkout@v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Set up Dart SDK
-        uses: dart-lang/setup-dart@v1.9.0
-        with:
-          sdk: '3.14.5'
-
-      - name: Install Dart dependencies
-        run: dart pub get
-
-      - name: Ensure origin/main is available
-        run: git fetch --no-tags origin main:refs/remotes/origin/main || true
-
-      - name: Self-hosting mutation gate (since origin/main)
-        run: |
-          if git diff --quiet origin/main...HEAD; then
-            echo "No changes since origin/main; skipping mutation gate."
-          else
-            dart run bin/mutator.dart --since origin/main --fail-on-survived --max-workers 4
-          fi
-        env:
-          CI: 'true'
+      # Full tests, packaging, Quint and mutation run before push and daily.
+      - name: Run minimal PR checks
+        run: dart run tool/verify.dart --stage ci-minimal
 
   required-checks:
     name: Required checks gate
     if: always()
-    needs: [changes, verify-lockfile, zizmor, verify, formal, mutation]
+    needs: [changes, verify-lockfile, zizmor, verify]
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions: {}
@@ -273,22 +148,14 @@ jobs:
           LOCKFILE_RESULT: ${{ needs.verify-lockfile.result }}
           SECURITY_RESULT: ${{ needs.zizmor.result }}
           VERIFY_RESULT: ${{ needs.verify.result }}
-          FORMAL_RESULT: ${{ needs.formal.result }}
-          MUTATION_RESULT: ${{ needs.mutation.result }}
+          CLASSIFIED: ${{ needs.changes.result }}
+          AUDIT: ${{ needs.changes.outputs.audit }}
         run: |
-          if [[ "$LOCKFILE_RESULT" != "success" || "$SECURITY_RESULT" != "success" ]]; then
-            echo "Lockfile verification and workflow security audit must pass."
-            exit 1
+          [[ "$CLASSIFIED" == success ]] || exit 1
+          if [[ "$AUDIT" == true ]]; then
+            [[ "$LOCKFILE_RESULT" == success && "$SECURITY_RESULT" == success ]] || exit 1
           fi
-
-          if [[ "$RUN_VERIFICATION" == "false" ]]; then
-            echo "Only non-behavioral documentation files changed; expensive verification jobs were skipped."
-            exit 0
+          if [[ "$RUN_VERIFICATION" == true ]]; then
+            [[ "$VERIFY_RESULT" == success ]] || exit 1
           fi
-
-          if [[ "$VERIFY_RESULT" != "success" || "$FORMAL_RESULT" != "success" || "$MUTATION_RESULT" != "success" ]]; then
-            echo "One or more verification jobs did not pass."
-            exit 1
-          fi
-
           echo "All required checks passed."

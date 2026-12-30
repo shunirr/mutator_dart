@@ -4,9 +4,6 @@
 
 ## Verification
 
-- [ ] `dart format --output=none --set-exit-if-changed lib bin test tool`
-- [ ] `dart analyze --fatal-infos`
-- [ ] `dart doc --dry-run`
-- [ ] `dart run tool/run_tests.dart` (or targeted `dart test ...`)
-- [ ] `bash tool/run_quint.sh` (when changing Quint specs or formal generation)
+- [ ] Enabled `.githooks` and passed local pre-push verification or confirmed a documentation-only diff
+- [ ] Checked Actions lockfile and zizmor for workflow changes
 - [ ] Updated docs (`README.md`, `doc/`, `skills/`) and `CHANGELOG.md` if needed
