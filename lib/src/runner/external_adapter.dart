@@ -15,6 +15,7 @@ import '../core/hash.dart';
 import '../core/paths.dart';
 import '../core/runner_contract.dart';
 import '../core/types.dart';
+import 'process_guard.dart';
 
 /// Protocol version spoken by every external adapter frame.
 const int adapterProtocolVersion = 1;
@@ -519,16 +520,16 @@ final class ExternalAdapterSession implements Session {
        _environment = environment == null
            ? null
            : Map<String, String>.unmodifiable(environment),
-       _ownsWorkDir = workDir == null,
-       _workDir = workDir == null
-           ? Directory.systemTemp.createTempSync('mutator_external_').path
-           : p.normalize(p.absolute(workDir)) {
+       _ownsWorkDir = workDir == null {
     if (_command.isEmpty) {
       throw ArgumentError.value(command, 'command', 'must not be empty');
     }
     if (jobs < 1) {
       throw ArgumentError.value(jobs, 'jobs', 'must be at least 1');
     }
+    _workDir = workDir == null
+        ? Directory.systemTemp.createTempSync('mutator_external_').path
+        : p.normalize(p.absolute(workDir));
     if (!_ownsWorkDir) {
       Directory(_workDir).createSync(recursive: true);
     }
@@ -559,14 +560,14 @@ final class ExternalAdapterSession implements Session {
   final int _jobs;
   final Map<String, String>? _environment;
   final bool _ownsWorkDir;
-  final String _workDir;
+  late final String _workDir;
 
   AdapterDescription? _description;
   String? _fingerprint;
   List<AdapterSite> _sites = const <AdapterSite>[];
   List<Mutant> _mutants = const <Mutant>[];
   Map<String, AdapterSite> _sitesById = const <String, AdapterSite>{};
-  final Set<Process> _activeProcesses = <Process>{};
+  final _activeProcesses = <void Function()>{};
   bool _initialized = false;
   bool _closed = false;
 
@@ -583,44 +584,52 @@ final class ExternalAdapterSession implements Session {
     if (_initialized) {
       return;
     }
-    final described = await _request('describe', const <String, Object?>{});
-    final description = parseAdapterDescription(described);
-    final fingerprinted = await _request(
-      'fingerprint',
-      const <String, Object?>{},
-    );
-    final stamp = parseAdapterFingerprint(fingerprinted);
-    final discovered = await _request('discover', <String, Object?>{
-      'workDir': _workDir,
-      'jobs': _jobs,
-    });
-    final rawRecords = discovered['records'];
-    final records = parseDiscoveryRecords(rawRecords, description: description);
-    final fileLines = <String, int>{};
-    for (final record in records) {
-      final file = record.site.file;
-      if (!fileLines.containsKey(file)) {
-        fileLines[file] = _readLineCount(file);
+    try {
+      final described = await _request('describe', const <String, Object?>{});
+      final description = parseAdapterDescription(described);
+      final fingerprinted = await _request(
+        'fingerprint',
+        const <String, Object?>{},
+      );
+      final stamp = parseAdapterFingerprint(fingerprinted);
+      final discovered = await _request('discover', <String, Object?>{
+        'workDir': _workDir,
+        'jobs': _jobs,
+      });
+      final rawRecords = discovered['records'];
+      final records = parseDiscoveryRecords(
+        rawRecords,
+        description: description,
+      );
+      final fileLines = <String, int>{};
+      for (final record in records) {
+        final file = record.site.file;
+        if (!fileLines.containsKey(file)) {
+          fileLines[file] = _readLineCount(file);
+        }
+        final lineCount = fileLines[file]!;
+        if (record.site.scopeEnd > lineCount) {
+          throw ExternalAdapterException(
+            'mutation scope outside $file',
+            op: 'discover',
+          );
+        }
       }
-      final lineCount = fileLines[file]!;
-      if (record.site.scopeEnd > lineCount) {
-        throw ExternalAdapterException(
-          'mutation scope outside $file',
-          op: 'discover',
-        );
-      }
+      _description = description;
+      _fingerprint = stamp;
+      _sites = List<AdapterSite>.unmodifiable(
+        records.map((AdapterDiscoveryRecord record) => record.site),
+      );
+      _sitesById = Map<String, AdapterSite>.unmodifiable(<String, AdapterSite>{
+        for (final site in _sites) site.id: site,
+      });
+      _mutants = List<Mutant>.unmodifiable(_sites.map(_mutantOf));
+      _records = List<AdapterDiscoveryRecord>.unmodifiable(records);
+      _initialized = true;
+    } catch (_) {
+      await close();
+      rethrow;
     }
-    _description = description;
-    _fingerprint = stamp;
-    _sites = List<AdapterSite>.unmodifiable(
-      records.map((AdapterDiscoveryRecord record) => record.site),
-    );
-    _sitesById = Map<String, AdapterSite>.unmodifiable(<String, AdapterSite>{
-      for (final site in _sites) site.id: site,
-    });
-    _mutants = List<Mutant>.unmodifiable(_sites.map(_mutantOf));
-    _records = List<AdapterDiscoveryRecord>.unmodifiable(records);
-    _initialized = true;
   }
 
   List<AdapterDiscoveryRecord> _records = const <AdapterDiscoveryRecord>[];
@@ -696,15 +705,13 @@ final class ExternalAdapterSession implements Session {
       'op': op,
       ...payload,
     };
-    final Process process;
+    final GuardedProcess guard;
     try {
-      process = await Process.start(
+      guard = await GuardedProcess.start(
         _command.first,
         _command.sublist(1),
         workingDirectory: _rootDir,
         environment: _environment,
-        includeParentEnvironment: true,
-        runInShell: false,
       );
     } on ProcessException catch (error) {
       throw ExternalAdapterException(
@@ -712,43 +719,70 @@ final class ExternalAdapterSession implements Session {
         op: op,
       );
     }
-    _activeProcesses.add(process);
-    var timedOut = false;
-    Timer? timer;
-    if (timeoutMs != null && timeoutMs.isFinite && timeoutMs > 0) {
-      timer = Timer(Duration(milliseconds: timeoutMs.ceil()), () {
-        timedOut = true;
-        process.kill(ProcessSignal.sigkill);
-      });
+    final process = guard.process;
+    final interrupted = Completer<void>();
+    void stop() {
+      guard.killTree();
+      if (!interrupted.isCompleted) interrupted.complete();
     }
-    final stdoutFuture = process.stdout
+
+    final stdoutText = StringBuffer();
+    final stderrText = StringBuffer();
+    final output = process.stdout
         .transform(const Utf8Decoder(allowMalformed: true))
-        .join();
-    final stderrFuture = process.stderr
+        .listen(stdoutText.write);
+    final errors = process.stderr
         .transform(const Utf8Decoder(allowMalformed: true))
-        .join();
+        .listen(stderrText.write);
+    final drained = Future.wait<void>([
+      output.asFuture<void>(),
+      errors.asFuture<void>(),
+    ]);
+    _activeProcesses.add(stop);
+    if (_closed) stop();
+    final timer = timeoutMs != null && timeoutMs.isFinite && timeoutMs > 0
+        ? Timer(Duration(milliseconds: timeoutMs.ceil()), stop)
+        : null;
+    Future<int> exchange() async {
+      try {
+        process.stdin.write(jsonEncode(frame));
+        await process.stdin.close();
+      } on Object {
+        // Early termination is reported by the process exit status.
+      }
+      final code = await process.exitCode;
+      await drained.timeout(
+        const Duration(seconds: 2),
+        onTimeout: () => throw ExternalAdapterException(
+          'adapter output did not close',
+          op: op,
+        ),
+      );
+      return code;
+    }
+
+    late final int exitCode;
     try {
-      process.stdin.write(jsonEncode(frame));
-      await process.stdin.close();
-    } on Object {
-      // The adapter may exit before reading stdin; exit status reports it.
-    }
-    final exitCode = await process.exitCode;
-    timer?.cancel();
-    _activeProcesses.remove(process);
-    final stdoutText = await stdoutFuture;
-    final stderrText = await stderrFuture;
-    if (timedOut) {
-      throw const _AdapterTimeoutException();
+      final code = await Future.any<int?>([
+        exchange(),
+        interrupted.future.then((_) => null),
+      ]);
+      if (code == null) throw const _AdapterTimeoutException();
+      exitCode = code;
+    } finally {
+      timer?.cancel();
+      _activeProcesses.remove(stop);
+      unawaited(output.cancel());
+      unawaited(errors.cancel());
     }
     if (exitCode != 0) {
-      final detail = stderrText.trim();
+      final detail = stderrText.toString().trim();
       throw ExternalAdapterException(
         'adapter $op failed ($exitCode)${detail.isEmpty ? '' : ': $detail'}',
         op: op,
       );
     }
-    return parseAdapterResponse(stdoutText, expectedOp: op);
+    return parseAdapterResponse(stdoutText.toString(), expectedOp: op);
   }
 
   @override
@@ -925,7 +959,7 @@ final class ExternalAdapterSession implements Session {
     }
     _closed = true;
     for (final process in _activeProcesses.toList()) {
-      process.kill(ProcessSignal.sigkill);
+      process();
     }
     _activeProcesses.clear();
     if (_ownsWorkDir) {

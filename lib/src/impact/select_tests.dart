@@ -28,6 +28,7 @@ import '../policy/config.dart'
     as policy
     show Shard, defaultExclude, defaultInclude;
 import '../policy/kill_matrix.dart' show MatrixRow, hasFullMatrix;
+import 'local_imports.dart';
 import 'since.dart' show changesSince, isTestFile;
 
 /// Thrown when a snapshot cannot be used for test selection.
@@ -752,8 +753,6 @@ final RegExp _globalConfigPattern = RegExp(
   r'build\.yaml)$',
 );
 
-final RegExp _packageScheme = RegExp(r'^[a-zA-Z][a-zA-Z0-9+.-]*:');
-
 bool _isFile(String root, String rel) =>
     FileSystemEntity.isFileSync(p.join(root, rel));
 
@@ -789,15 +788,16 @@ List<Picked> _selectStatic(String root, String since) {
     return const <Picked>[];
   }
   final changed = edits.keys.toList()..sort();
+  final dartFiles = _listDartFiles(root);
   final testFiles = <String>[
-    for (final file in _listDartFiles(root))
+    for (final file in dartFiles)
       if (isTestFile(file) && _isFile(root, file)) file,
   ]..sort();
   if (testFiles.isEmpty) {
     return const <Picked>[];
   }
 
-  final packageName = _packageName(root);
+  final imports = LocalImports(root, dartFiles);
   final matches = <Picked>[];
   for (final test in testFiles) {
     final runtime = <String>{};
@@ -818,9 +818,12 @@ List<Picked> _selectStatic(String root, String since) {
           opaque = true;
         }
         for (final uri in scan.loads) {
-          final target = _resolveDartImport(root, rel, uri, packageName);
+          final target = imports.resolve(rel, uri);
           if (target != null) {
+            if (!_isFile(root, target)) opaque = true;
             visit(target);
+          } else if (imports.unknownPackage(uri)) {
+            opaque = true;
           }
         }
       } on Object {
@@ -852,64 +855,6 @@ List<Picked> _selectStatic(String root, String since) {
     }
   }
   return matches;
-}
-
-String? _resolveDartImport(
-  String root,
-  String from,
-  String uri,
-  String? packageName,
-) {
-  if (uri.startsWith('package:')) {
-    final rest = uri.substring('package:'.length);
-    if (!rest.contains('/')) {
-      return null;
-    }
-    if (rest.startsWith('/')) {
-      return null;
-    }
-    final parts = rest.split('/');
-    if (packageName == null) {
-      return null;
-    }
-    if (parts.first != packageName) {
-      return null;
-    }
-    final target = p.posix.normalize(
-      p.posix.join('lib', parts.skip(1).join('/')),
-    );
-    return target.startsWith('../') ? null : target;
-  }
-  if (uri.startsWith('dart:')) {
-    return null;
-  }
-  if (_packageScheme.hasMatch(uri)) {
-    return null;
-  }
-  final target = p.posix.normalize(p.posix.join(p.posix.dirname(from), uri));
-  if (target == '..') {
-    return null;
-  }
-  if (target.startsWith('../')) {
-    return null;
-  }
-  return target;
-}
-
-String? _packageName(String root) {
-  final manifest = File(p.join(root, 'pubspec.yaml'));
-  if (!manifest.existsSync()) {
-    return null;
-  }
-  try {
-    final match = RegExp(
-      r'^\s*name\s*:\s*([A-Za-z0-9_]+)',
-      multiLine: true,
-    ).firstMatch(manifest.readAsStringSync());
-    return match?.group(1);
-  } on FileSystemException {
-    return null;
-  }
 }
 
 List<String> _listDartFiles(String root) {

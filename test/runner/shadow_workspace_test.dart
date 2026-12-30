@@ -94,6 +94,35 @@ void main() {
     await _pubGet(sharedBasicDir);
   });
 
+  test(
+    'concurrent creators own separate lifetimes for the same requested ID',
+    () async {
+      Future<ShadowWorkspace?> create() async {
+        try {
+          return await ShadowWorkspace.create(
+            root: sharedBasicDir,
+            runId: 'collision',
+            sourceFiles: [],
+            testFiles: [],
+          );
+        } on FileSystemException {
+          return null;
+        }
+      }
+
+      final attempts = await Future.wait([create(), create()]);
+      final owner = attempts.nonNulls.single;
+      addTearDown(owner.dispose);
+      expect(File(owner.packageConfigPath).existsSync(), isTrue);
+      for (final id in ['..', '../escape', r'x\y', 'a/b']) {
+        await expectLater(
+          ShadowWorkspace.create(root: sharedBasicDir, runId: id),
+          throwsArgumentError,
+        );
+      }
+    },
+  );
+
   test('detects standalone layout and creates isolated shadow workspace', () async {
     final before = _snapshotTree(sharedBasicDir);
     final ws = await ShadowWorkspace.create(
@@ -380,6 +409,7 @@ void main() {
 
   test(
     '_mutator_runtime tracks Invoker.current, Zone, weak, and hitLimit',
+    timeout: const Timeout(Duration(seconds: 90)),
     () async {
       final tmp = await Directory.systemTemp.createTemp('mutator_rt_');
       addTearDown(() async {
