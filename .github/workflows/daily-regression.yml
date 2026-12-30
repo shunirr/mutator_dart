@@ -1,0 +1,166 @@
+name: Daily regression
+
+on:
+  schedule:
+    - cron: '0 18 * * *' # 03:00 JST
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  changes:
+    name: Check for behavioral changes
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read # Look up the previous successful scheduled run.
+      contents: read
+    outputs:
+      should_run: ${{ steps.filter.outputs.should_run }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Compare with last successful scheduled main run
+        id: filter
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          should_run=true
+          if [[ "$EVENT" == schedule ]]; then
+            base=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/daily-regression.yml/runs?branch=main&event=schedule&status=success&per_page=1" \
+              --jq '.workflow_runs[0].head_sha // empty')
+            should_run=$(bash tool/behavioral_diff.sh "$base" HEAD)
+          fi
+          echo "should_run=$should_run" >> "$GITHUB_OUTPUT"
+
+  verify:
+    name: Format, analyze, package, and test
+    needs: changes
+    if: needs.changes.outputs.should_run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@v2.24.1
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Dart SDK
+        uses: dart-lang/setup-dart@v1.9.0
+        with:
+          sdk: '3.14.5'
+
+      - name: Install Dart dependencies
+        run: dart pub get
+
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed lib bin test tool specs
+
+      - name: Analyze
+        run: dart analyze --fatal-infos
+
+      - name: Check documentation comments
+        run: dart doc --dry-run
+
+      - name: Validate pub package layout
+        run: dart pub publish --dry-run
+
+      - name: Run tests
+        run: dart test
+
+  formal:
+    name: Quint formal verification and MBT
+    needs: changes
+    if: needs.changes.outputs.should_run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@v2.24.1
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Dart SDK
+        uses: dart-lang/setup-dart@v1.9.0
+        with:
+          sdk: '3.14.5'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24.16.0'
+          cache: npm
+
+      - name: Set up Java for Apalache
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21.0.13+9'
+          verify-signature: true
+
+      - name: Install Dart dependencies
+        run: dart pub get
+
+      - name: Install Quint and qntgen
+        run: npm ci --ignore-scripts
+
+      - name: Formal verification (Quint)
+        run: bash tool/run_quint.sh
+
+  mutation:
+    name: Self-hosting mutation gate
+    needs: changes
+    if: needs.changes.outputs.should_run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    permissions:
+      contents: read
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@v2.24.1
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Dart SDK
+        uses: dart-lang/setup-dart@v1.9.0
+        with:
+          sdk: '3.14.5'
+
+      - name: Install Dart dependencies
+        run: dart pub get
+
+      # origin/main is HEAD here. Exercise the entire configured mutation set.
+      - name: Full self-hosting mutation gate
+        run: dart run bin/mutator.dart --fail-on-survived --max-workers 4
+        env:
+          CI: 'true'

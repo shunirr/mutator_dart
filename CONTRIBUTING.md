@@ -15,6 +15,7 @@ Temurin 21.0.13+9 for Quint formal verification). Quint/qntgen are pinned in `pa
 mise install --locked
 dart pub get
 npm ci --ignore-scripts
+git config core.hooksPath .githooks
 ```
 
 Without mise, use a compatible Dart 3.13+ SDK and run `dart pub get`.
@@ -44,7 +45,7 @@ through a pull request.
    gh pr create --fill
    ```
 
-5. Ensure CI is green, address review comments, and merge the PR through
+5. Wait for green CI and Codex review, address all findings, and merge through
    GitHub. After merging, return to the original worktree where `main` is
    checked out, then remove the topic worktree/branch and update `main`:
 
@@ -58,26 +59,37 @@ through a pull request.
 
 ## Verification
 
-Run these before opening or updating a PR:
+Developers and coding agents **must** enable the tracked hooks in every clone
+with `git config core.hooksPath .githooks`. This command is safe to repeat.
+Fetch `origin/main` before starting. Local verification must pass **before**
+pushing and opening or updating a PR. Push from a clean worktree on the branch
+being verified. The hook runs the checks during `git push`, before transfer.
 
-```sh
-dart format --output=none --set-exit-if-changed lib bin test tool specs
-dart analyze --fatal-infos
-dart doc --dry-run
-dart run tool/run_tests.dart
-```
-
-For targeted iteration, `dart test test/path/to/file_test.dart` works as usual.
-`tool/run_tests.dart` is the faster unified runner used in CI: it bundles test
-files into one generated entrypoint per worker process (use `--workers N` to
-override the CPU-based default).
-
-For broader verification, run:
-
-```sh
-dart run tool/verify.dart --stage full
-bash tool/run_quint.sh   # Quint simulation, Apalache checks, and generated MBT replay; see specs/quint/README.md
-```
+- **Commit** checks only staged Dart blobs. Reproduce with
+  `dart run tool/verify.dart --stage pre-commit`.
+- **Push** compares the outgoing tip to the remote tip (merge base with
+  `origin/main` for new branches). Deletions and documentation-only updates
+  skip Dart startup. Shipped skills, hooks, workflows and Dart files count as
+  behavioral. Run `dart run tool/verify.dart --stage pre-push --since origin/main`
+  to reproduce formatting, strict analysis, docs and package dry runs, the
+  bundled suite including E2E, Quint/Apalache and MBT when installed, and
+  scoped self-mutation when library or mutation policy files changed.
+  Install pinned Node and Java and run `npm ci --ignore-scripts` for formal checks.
+  `SKIP_LOCAL_HOOKS=1` bypasses hooks for one command in emergencies. Run the
+  equivalent checks manually first.
+- **PR** always classifies changes and reports a required checks gate.
+  Changes under `.github/` trigger Actions lockfile verification and zizmor.
+  Behavioral changes run `dart run tool/verify.dart --stage ci-minimal`
+  (format, strict analysis, golden fixtures, core and hook tests).
+  Wait for green CI and completed Codex review on the latest head with no
+  outstanding findings before merging. There is no duplicate main push run.
+- **Daily** at 03:00 JST, main runs the full suite, package checks, Quint,
+  Apalache, official MBT replay and unscoped self-mutation if behavior changed
+  since the last successful scheduled run. Missing history and manual dispatch
+  on main force a run. Locally, `dart run tool/verify.dart --stage full`
+  requires formal tools, uses plain `dart test` and scopes mutation with
+  `--since` (default `origin/main`). To reproduce daily mutation use
+  `dart run bin/mutator.dart --fail-on-survived --max-workers 4`.
 
 Notes for contributors:
 

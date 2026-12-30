@@ -235,6 +235,10 @@ Example GitHub Actions step running diff-driven mutation testing on pull request
 
 ## Development & Verification
 
+Enable local checks with `git config core.hooksPath .githooks`. See the
+[contributor workflow](CONTRIBUTING.md#verification) for pre-push verification,
+minimal PR checks, Codex review and daily regression.
+
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution workflow and [AGENTS.md](AGENTS.md) for coding-agent instructions. `main` is protected: work in a worktree/branch, open a PR, and merge it through GitHub.
 
 If you use [mise](https://mise.jdx.dev/), install the pinned Dart and Node toolchains from [mise.toml](mise.toml) and [mise.lock](mise.lock):

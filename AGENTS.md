@@ -41,6 +41,7 @@ are pinned in `package.json` / `package-lock.json`.
 mise install --locked
 mise exec -- dart pub get
 npm ci --ignore-scripts
+git config core.hooksPath .githooks
 ```
 
 If `dart` is already on `PATH` (e.g. via a matching SDK), the same commands work
@@ -76,8 +77,8 @@ must go through a worktree/branch, a pull request, and a merge on GitHub.
    gh pr create --fill
    ```
 
-5. Wait for GitHub Actions (`.github/workflows/ci.yml`) to pass. Do not merge a
-   PR with failing required checks.
+5. Wait for minimal PR CI and Codex review on the latest head. Resolve all
+   findings before merging.
 
 6. Merge on GitHub (`gh pr merge` is fine; respect the repository's allowed
    merge method). Never disable branch protection to bypass checks or reviews.
@@ -97,46 +98,37 @@ Force-pushing `main` or published release tags is prohibited.
 
 ## Verification
 
-Run the relevant checks before opening or updating a PR. For cross-cutting or
-risky changes, run the full set:
+Developers and coding agents **must** enable the tracked hooks in every clone
+with `git config core.hooksPath .githooks`. This command is safe to repeat.
+Fetch `origin/main` before starting. Local verification must pass **before**
+pushing and opening or updating a PR. Push from a clean worktree on the branch
+being verified. The hook runs the checks during `git push`, before transfer.
 
-```sh
-dart format --output=none --set-exit-if-changed lib bin test tool specs
-dart analyze --fatal-infos
-dart doc --dry-run
-dart pub publish --dry-run
-dart run tool/run_tests.dart          # full suite, bundled per worker
-dart test test/path/to/test_file.dart  # targeted test(s)
-dart run tool/verify.dart --stage full # comprehensive verification
-bash tool/run_quint.sh                 # Quint simulation, Apalache bounded checks, generated MBT replay
-```
-
-`dart run tool/run_tests.dart` discovers `test/**/*_test.dart`, bundles test
-files into one generated entrypoint per worker (default:
-`Platform.numberOfProcessors`; override with `--workers N`), and runs each
-file's `main()` inside a `group`. It is faster than plain `dart test` because
-`dart test` compiles/starts a separate suite per file. Plain `dart test` still
-works and is fine for targeted runs.
-
-CI (`ubuntu-latest`, 2 vCPU, Dart 3.14.5) always runs the Actions lockfile
-verification and workflow security audit. Documentation-only changes also run a
-required-checks gate; format/package/tests, Quint, and the mutation gate are
-skipped for those changes. Other changes run:
-
-- `gh actions-lock --verify --fail-on-warning`
-- `zizmor --persona=pedantic --strict-collection .github` (pinned and
-  SHA-256-verified)
-- format (including `specs`), `dart analyze --fatal-infos`,
-  `dart doc --dry-run`, `dart pub publish --dry-run`
-- `dart run tool/run_tests.dart`
-- `bash tool/run_quint.sh` (Quint simulation and observations, Apalache
-  invariant checks through 30 steps for the run clock/cache models and 10 for
-  the scheduler, qntgen IR/Dart regeneration diff, and official Quint MBT trace
-  replay against generated models and production adapters for RunClock,
-  checkpoint/snapshot persistence, and `runSharded`)
-- self-hosting mutation gate (`dart run bin/mutator.dart --since origin/main
-  --fail-on-survived --max-workers 4`) for non-documentation-only changes. The
-  job skips the mutation run when the diff against `origin/main` is empty.
+- **Commit** checks only staged Dart blobs. Reproduce with
+  `dart run tool/verify.dart --stage pre-commit`.
+- **Push** compares the outgoing tip to the remote tip (merge base with
+  `origin/main` for new branches). Deletions and documentation-only updates
+  skip Dart startup. Shipped skills, hooks, workflows and Dart files count as
+  behavioral. Run `dart run tool/verify.dart --stage pre-push --since origin/main`
+  to reproduce formatting, strict analysis, docs and package dry runs, the
+  bundled suite including E2E, Quint/Apalache and MBT when installed, and
+  scoped self-mutation when library or mutation policy files changed.
+  Install pinned Node and Java and run `npm ci --ignore-scripts` for formal checks.
+  `SKIP_LOCAL_HOOKS=1` bypasses hooks for one command in emergencies. Run the
+  equivalent checks manually first.
+- **PR** always classifies changes and reports a required checks gate.
+  Changes under `.github/` trigger Actions lockfile verification and zizmor.
+  Behavioral changes run `dart run tool/verify.dart --stage ci-minimal`
+  (format, strict analysis, golden fixtures, core and hook tests).
+  Wait for green CI and completed Codex review on the latest head with no
+  outstanding findings before merging. There is no duplicate main push run.
+- **Daily** at 03:00 JST, main runs the full suite, package checks, Quint,
+  Apalache, official MBT replay and unscoped self-mutation if behavior changed
+  since the last successful scheduled run. Missing history and manual dispatch
+  on main force a run. Locally, `dart run tool/verify.dart --stage full`
+  requires formal tools, uses plain `dart test` and scopes mutation with
+  `--since` (default `origin/main`). To reproduce daily mutation use
+  `dart run bin/mutator.dart --fail-on-survived --max-workers 4`.
 
 Formal-model notes:
 
