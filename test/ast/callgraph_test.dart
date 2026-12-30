@@ -66,6 +66,27 @@ class Box { void first() { this.second(); second(); } void second() {} }
       },
     );
 
+    test('applies all import combinators before resolving a call', () {
+      for (final prefix in ['', ' as p']) {
+        final call = prefix.isEmpty ? 'f' : 'p.f';
+        for (final combinators in [
+          'hide f',
+          'show f, g hide f',
+          'show f, g show g',
+        ]) {
+          final graph = buildCallGraph([
+            _source(
+              'main.dart',
+              "import 'a.dart'$prefix $combinators; import 'b.dart'$prefix; void run() => $call();",
+            ),
+            _source('a.dart', 'void f() {}'),
+            _source('b.dart', 'void f() {}'),
+          ], (_, path) => path);
+          expect(graph['main.dart#run'], {'b.dart#f'});
+        }
+      }
+    });
+
     test('resolves unprefixed imported declarations by exported name', () {
       final graph = buildCallGraph(
         <CallGraphSource>[

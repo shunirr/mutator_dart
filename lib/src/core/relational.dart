@@ -125,7 +125,7 @@ bool _hasNullAwareInChain(Expression expr) {
 
 /// The integer lower bound of an expression known syntactically:
 /// - `.length` and `.size` are `>= 0`
-/// - `.split(...).length` is `>= 1`
+/// - SDK String.split with a nonempty literal separator yields at least one item.
 /// - index lookups (`indexOf`, `lastIndexOf`, `indexWhere`, `lastIndexWhere`,
 ///   `findIndex`, `findLastIndex`, `search`) are `>= -1`
 ///
@@ -154,10 +154,18 @@ int? lowerBound(Expression node) {
     if (target != null) {
       final unwrappedTarget = _unwrap(target);
       if (unwrappedTarget is MethodInvocation &&
-          unwrappedTarget.target != null &&
           !unwrappedTarget.isNullAware &&
           unwrappedTarget.methodName.name == 'split') {
-        return 1;
+        final receiver = unwrappedTarget.target;
+        if (receiver is! StringLiteral &&
+            receiver?.staticType?.isDartCoreString != true) {
+          return null;
+        }
+        final separator = unwrappedTarget.argumentList.arguments.singleOrNull;
+        return separator is StringLiteral &&
+                (separator.stringValue?.isNotEmpty ?? false)
+            ? 1
+            : 0;
       }
     }
     return 0;

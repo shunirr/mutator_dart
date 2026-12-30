@@ -16,15 +16,30 @@ List<ImportBinding> importBindings(CompilationUnit unit) {
   for (final directive in unit.directives.whereType<ImportDirective>()) {
     final source = _uriValue(directive.uri);
     final prefix = directive.prefix?.name;
-    final showNames = _shownNames(directive.combinators);
-    if (prefix != null) {
-      result.add(ImportBinding(local: prefix, imported: '*', source: source));
-    } else if (showNames.isNotEmpty) {
-      for (final name in showNames) {
+    Set<String>? shown;
+    final hidden = <String>{};
+    for (final combinator in directive.combinators) {
+      if (combinator is ShowCombinator) {
+        final names = combinator.shownNames.map((id) => id.name).toSet();
+        shown = shown == null ? names : shown.intersection(names);
+      } else if (combinator is HideCombinator) {
+        hidden.addAll(combinator.hiddenNames.map((id) => id.name));
+      }
+    }
+    if (prefix == null && shown != null) {
+      for (final name in shown.difference(hidden)) {
         result.add(ImportBinding(local: name, imported: name, source: source));
       }
     } else {
-      result.add(ImportBinding(local: '*', imported: '*', source: source));
+      result.add(
+        ImportBinding(
+          local: prefix ?? '*',
+          imported: '*',
+          source: source,
+          hidden: List.unmodifiable(hidden),
+          shown: shown == null ? null : List.unmodifiable(shown),
+        ),
+      );
     }
   }
   return result;

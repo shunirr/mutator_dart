@@ -13,7 +13,11 @@ int _imul32(int a, int b) => ((a & _mask32) * (b & _mask32)) & _mask32;
 ///
 /// Bit-for-bit compatible with upstream `packages/test-impact/src/hash.ts`:
 /// iterates UTF-16 code units with 32-bit `Math.imul` overflow semantics.
-String cyrb53(String input, {int seed = 0}) {
+String cyrb53(String input, {int seed = 0}) =>
+    cyrb53Int(input, seed: seed).toRadixString(36);
+
+/// Numeric value of [cyrb53] before base-36 encoding.
+int cyrb53Int(String input, {int seed = 0}) {
   var h1 = (0xdeadbeef ^ seed) & _mask32;
   var h2 = (0x41c6ce57 ^ seed) & _mask32;
   for (var i = 0; i < input.length; i++) {
@@ -27,8 +31,7 @@ String cyrb53(String input, {int seed = 0}) {
   h2 =
       _imul32(h2 ^ (h2 >>> 16), 2246822507) ^
       _imul32(h1 ^ (h1 >>> 13), 3266489909);
-  final combined = 4294967296 * (2097151 & h2) + h1;
-  return combined.toRadixString(36);
+  return 4294967296 * (2097151 & h2) + h1;
 }
 
 /// Alias matching upstream `hash(input, seed)` export name.

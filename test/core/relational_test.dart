@@ -283,14 +283,19 @@ void main() {
       );
     });
 
-    test('10: split result has at least one element', () {
-      expect(
-        _skippedMinimal('s.split("@").length > 1'),
-        equals(<String>[
-          's.split("@").length > 1 -> s.split("@").length != 1 (lower-bound, equivalent)',
-        ]),
-      );
-    });
+    test(
+      '10: only a proven nonempty String separator implies a positive length',
+      () {
+        expect(_skippedMinimal('"".split("").length > 1'), isEmpty);
+        expect(_skippedMinimal('s.split(",").length > 1'), isEmpty);
+        expect(
+          _skippedMinimal('"s".split("@").length > 1'),
+          equals(<String>[
+            '"s".split("@").length > 1 -> "s".split("@").length != 1 (lower-bound, equivalent)',
+          ]),
+        );
+      },
+    );
   });
 
   group('Dart lowerBound & equivalentUnderBound edge cases', () {
@@ -298,11 +303,14 @@ void main() {
       'lowerBound recognizes length, size, split.length, and index methods',
       () {
         expect(lowerBound(_parseExpr('s.length')), equals(0));
+        expect(lowerBound(_parseExpr('s.split(",").length')), isNull);
+        expect(lowerBound(_parseExpr('"".split("").length')), 0);
+        expect(lowerBound(_parseExpr('"".split(pattern).length')), 0);
         expect(lowerBound(_parseExpr('s.size')), equals(0));
         expect(lowerBound(_parseExpr('s.trim().length')), equals(0));
         expect(lowerBound(_parseExpr('s.trim().size')), equals(0));
-        expect(lowerBound(_parseExpr('s.split(",").length')), equals(1));
-        expect(lowerBound(_parseExpr('(s.split(",")).length')), equals(1));
+        expect(lowerBound(_parseExpr('"s".split(",").length')), equals(1));
+        expect(lowerBound(_parseExpr('("s".split(",")).length')), equals(1));
         expect(lowerBound(_parseExpr('xs.indexOf(1)')), equals(-1));
         expect(lowerBound(_parseExpr('xs.lastIndexOf(1)')), equals(-1));
         expect(
@@ -396,7 +404,10 @@ void main() {
         isTrue,
       );
       expect(
-        equivalentUnderBound(_firstComparison('1 < s.split(",").length'), '!='),
+        equivalentUnderBound(
+          _firstComparison('1 < "s".split(",").length'),
+          '!=',
+        ),
         isTrue,
       );
     });

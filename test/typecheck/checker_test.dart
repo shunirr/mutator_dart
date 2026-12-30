@@ -307,6 +307,45 @@ void main() {
       expect(result['healthy-dup-err'], contains('return_of_invalid_type'));
     });
 
+    test('concurrent checks and equivalence match serial operations', () async {
+      final checker = DartTypeChecker(root: root);
+      addTearDown(checker.close);
+      final bad = [
+        _replace(
+          'bad',
+          'int produce() => 1;',
+          "int produce() => 'x';",
+          file: cycleFile,
+          source: _cycleSource,
+        ),
+      ];
+      final good = [
+        _replace(
+          'good',
+          'int produce() => 1;',
+          'int produce() => 2;',
+          file: cycleFile,
+          source: _cycleSource,
+        ),
+      ];
+      final serial = [
+        await checker.check(bad),
+        await checker.equivalent(good),
+        await checker.check(good),
+      ];
+      expect(serial.first['bad'], contains('return_of_invalid_type'));
+      final results = Future.wait([
+        checker.check(bad),
+        checker.equivalent(good),
+        checker.check(good),
+      ]);
+      final closing = checker.close();
+      final afterClose = expectLater(checker.check(good), throwsStateError);
+      expect(await results, serial);
+      await closing;
+      await afterClose;
+    });
+
     test('handles import cycles and multi-file checks without cross-mutant leakage', () async {
       final result = await checker.check(<TypecheckMutant>[
         _replace(
