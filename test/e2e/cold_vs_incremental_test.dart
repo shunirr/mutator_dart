@@ -257,6 +257,17 @@ Future<({Map<String, String> verdicts, bool resumed})> _interruptAndResume(
     arguments,
     workingDirectory: root,
   );
+  var reaped = false;
+  Future<void> reap() async {
+    if (reaped) return;
+    final children = descendants(process.pid);
+    process.kill(ProcessSignal.sigkill);
+    killAll(children);
+    await process.exitCode.timeout(const Duration(seconds: 10));
+    reaped = true;
+  }
+
+  addTearDown(reap);
   final firstVerdict = Completer<void>();
   final stderrLines = <String>[];
   final stderrDone = process.stderr
@@ -284,11 +295,7 @@ Future<({Map<String, String> verdicts, bool resumed})> _interruptAndResume(
     }),
   );
   await firstVerdict.future.timeout(const Duration(seconds: 120));
-  final pid = process.pid;
-  final children = descendants(pid);
-  process.kill(ProcessSignal.sigkill);
-  killAll(children);
-  await process.exitCode.timeout(const Duration(seconds: 10));
+  await reap();
   await Future.wait<Object?>(<Future<Object?>>[
     stdoutDone,
     stderrDone.catchError((Object _) => null),

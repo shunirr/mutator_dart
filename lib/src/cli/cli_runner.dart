@@ -369,6 +369,7 @@ final class MutatorCli {
     CliEnvironment environment,
   ) => runWatchCommand(
     root: canonicalizeWorkspacePath(resolved.root),
+    workingDirectory: environment.workingDirectory,
     throttleMs: resolved.watchThrottleMs,
     args: args,
     environment: environment.environment,

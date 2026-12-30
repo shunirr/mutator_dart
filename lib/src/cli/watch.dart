@@ -360,7 +360,7 @@ Future<void> runWatch({
 
 /// Spawns a fresh CLI child process for one watch run.
 Future<Process> spawnWatchChild(
-  String root,
+  String workingDirectory,
   List<String> args,
   Map<String, String> environment,
 ) {
@@ -375,7 +375,7 @@ Future<Process> spawnWatchChild(
   return Process.start(
     Platform.resolvedExecutable,
     <String>[if (isVmScript) scriptPath, ...args],
-    workingDirectory: root,
+    workingDirectory: workingDirectory,
     environment: <String, String>{...environment, 'MUTATOR_WATCH_CHILD': '1'},
     mode: ProcessStartMode.inheritStdio,
   );
@@ -383,14 +383,17 @@ Future<Process> spawnWatchChild(
 
 /// Watches [root] and spawns a child CLI run on each throttled change.
 Future<void> runWatchCommand({
+  String? workingDirectory,
   required String root,
   required int throttleMs,
   required List<String> args,
   required Map<String, String> environment,
   required void Function(String message) log,
   Set<String> extraIgnoredAbsolute = const <String>{},
-  Future<Process> Function(String root, List<String> args)? startChild,
+  Future<Process> Function(String workingDirectory, List<String> args)?
+  startChild,
 }) async {
+  final childDirectory = workingDirectory ?? Directory.current.path;
   Process? activeChild;
   try {
     await runWatch(
@@ -398,8 +401,8 @@ Future<void> runWatchCommand({
       throttleMs: throttleMs,
       runOnce: () async {
         final child = startChild != null
-            ? await startChild(root, args)
-            : await spawnWatchChild(root, args, environment);
+            ? await startChild(childDirectory, args)
+            : await spawnWatchChild(childDirectory, args, environment);
         activeChild = child;
         try {
           await child.exitCode;
