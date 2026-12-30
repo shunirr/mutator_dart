@@ -82,9 +82,11 @@ must go through a worktree/branch, a pull request, and a merge on GitHub.
 6. Merge on GitHub (`gh pr merge` is fine; respect the repository's allowed
    merge method). Never disable branch protection to bypass checks or reviews.
 
-7. Clean up and refresh `main`:
+7. Return to the original worktree where `main` is checked out, then clean up
+   the topic worktree and refresh `main`:
 
    ```sh
+   cd /path/to/original/main-worktree
    git switch main
    git pull --ff-only origin main
    git worktree remove ../mutator-dart-<topic>
@@ -116,7 +118,10 @@ file's `main()` inside a `group`. It is faster than plain `dart test` because
 `dart test` compiles/starts a separate suite per file. Plain `dart test` still
 works and is fine for targeted runs.
 
-CI (`ubuntu-latest`, 2 vCPU, Dart 3.14.5) runs:
+CI (`ubuntu-latest`, 2 vCPU, Dart 3.14.5) always runs the Actions lockfile
+verification and workflow security audit. Documentation-only changes also run a
+required-checks gate; format/package/tests, Quint, and the mutation gate are
+skipped for those changes. Other changes run:
 
 - `gh actions-lock --verify --fail-on-warning`
 - `zizmor --persona=pedantic --strict-collection .github` (pinned and
@@ -130,8 +135,8 @@ CI (`ubuntu-latest`, 2 vCPU, Dart 3.14.5) runs:
   replay against generated models and production adapters for RunClock,
   checkpoint/snapshot persistence, and `runSharded`)
 - self-hosting mutation gate (`dart run bin/mutator.dart --since origin/main
-  --fail-on-survived --max-workers 4`) when the diff against `origin/main` is
-  non-empty. The workflow skips the gate for no-op pushes.
+  --fail-on-survived --max-workers 4`) for non-documentation-only changes. The
+  job skips the mutation run when the diff against `origin/main` is empty.
 
 Formal-model notes:
 
@@ -227,7 +232,10 @@ dart run tool/release.dart 0.1.2 --skip-publish --no-push --branch release/0.1.2
 git push origin release/0.1.2
 gh pr create --base main --head release/0.1.2 --fill
 
-# After merging the PR on GitHub, tag the merged commit and publish manually:
+# After merging the PR on GitHub, return to the original worktree where main
+# is checked out before switching branches. The script created a local tag on
+# the preparation commit, so delete it and recreate it on the merged commit.
+cd /path/to/original/main-worktree
 git switch main
 git pull --ff-only origin main
 git tag -d 0.1.2   # remove the local preparation tag; it points at the pre-merge commit

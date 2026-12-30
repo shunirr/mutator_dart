@@ -45,9 +45,11 @@ through a pull request.
    ```
 
 5. Ensure CI is green, address review comments, and merge the PR through
-   GitHub. After merging, remove the worktree/branch and update `main`:
+   GitHub. After merging, return to the original worktree where `main` is
+   checked out, then remove the topic worktree/branch and update `main`:
 
    ```sh
+   cd /path/to/original/main-worktree
    git switch main
    git pull --ff-only origin main
    git worktree remove ../mutator-dart-<topic>
@@ -115,9 +117,10 @@ and pushes it atomically.
 
 Because the script pushes the release commit and tag directly to `main`, on a
 protected `main` it requires a maintainer with bypass permission. If direct
-pushes are not allowed, use a release branch and PR (remember to push the
-branch before running the script, and to move the local preparation tag to the
-merged commit afterwards):
+pushes are not allowed, use a release branch and PR. The script defaults to
+`--branch main` and requires the selected branch to already exist on the remote
+at the same commit, so push the new branch before invoking it and pass
+`--branch <release-branch>`:
 
 ```sh
 git fetch origin
@@ -127,10 +130,12 @@ git push -u origin release/0.1.2
 dart run tool/release.dart 0.1.2 --skip-publish --no-push --branch release/0.1.2
 git push origin release/0.1.2
 gh pr create --base main --head release/0.1.2 --fill
-# Merge the PR on GitHub, then:
+# After merging the PR, return to the original worktree where main is checked
+# out. The preparation script created a local tag on the pre-merge commit.
+cd /path/to/original/main-worktree
 git switch main
 git pull --ff-only origin main
-git tag -d 0.1.2
+git tag -d 0.1.2   # remove the local preparation tag
 git tag -a 0.1.2 -m "Release 0.1.2"
 git push origin 0.1.2
 dart pub publish --force
