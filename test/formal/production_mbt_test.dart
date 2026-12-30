@@ -35,6 +35,17 @@ void main() {
   final schedulerTraceDir =
       Platform.environment['QUINT_MBT_TRACE_DIR_SHARDED_SCHEDULER'];
 
+  test('overlapping suites share the running stall deadline', () {
+    fakeAsync((async) {
+      final driver = _ProductionRunClockDriver(async);
+      mbt.expectMbtConformanceInDirectory(
+        Directory('test/formal/traces/run_clock'),
+        driver,
+        requireSteps: true,
+      );
+      driver.close();
+    });
+  });
   test('official run_clock traces drive the production RunClock', () {
     fakeAsync((async) {
       final driver = _ProductionRunClockDriver(async);
@@ -56,29 +67,44 @@ void main() {
     });
   }, skip: clockTraceDir == null);
 
-  test(
-    'official incremental_cache traces drive checkpoint and snapshot code',
-    () {
-      final driver = _ProductionIncrementalCacheDriver();
+  for (final (name, open) in [
+    ('JSONL', JsonlCheckpoint.new),
+    ('SQLite', SqliteCheckpoint.new),
+  ]) {
+    test('$name resumes crashes before and after checkpoint finish', () {
+      final driver = _ProductionIncrementalCacheDriver(open);
       addTearDown(driver.close);
       mbt.expectMbtConformanceInDirectory(
-        Directory(cacheTraceDir!),
+        Directory('test/formal/traces/incremental_cache'),
         driver,
-        expectedActions: const {
-          'runKey',
-          'save',
-          'changeInput',
-          'crash',
-          'resume',
-          'buildTemporary',
-          'publish',
-        },
-        requireCoverage: true,
         requireSteps: true,
       );
-    },
-    skip: cacheTraceDir == null,
-  );
+    });
+    test(
+      'official incremental_cache traces drive checkpoint and snapshot code ($name)',
+      () {
+        final driver = _ProductionIncrementalCacheDriver(open);
+        addTearDown(driver.close);
+        mbt.expectMbtConformanceInDirectory(
+          Directory(cacheTraceDir!),
+          driver,
+          expectedActions: const {
+            'runKey',
+            'save',
+            'changeInput',
+            'crash',
+            'resume',
+            'buildTemporary',
+            'publish',
+            'finish',
+          },
+          requireCoverage: true,
+          requireSteps: true,
+        );
+      },
+      skip: cacheTraceDir == null,
+    );
+  }
 
   test('official sharded_scheduler traces drive production runSharded', () {
     fakeAsync((async) {
@@ -307,7 +333,7 @@ final class _CacheReplayState {
 final class _ProductionIncrementalCacheDriver
     implements
         mbt.ReplayDriver<_CacheReplayState, cache_qnt.IncrementalCacheEvent> {
-  _ProductionIncrementalCacheDriver()
+  _ProductionIncrementalCacheDriver(this.open)
     : _directory = Directory.systemTemp.createTempSync('mutator-cache-mbt-') {
     _checkpointPath = p.join(_directory.path, 'resume.jsonl');
     _snapshotPath = p.join(_directory.path, 'snapshot.json');
@@ -318,9 +344,11 @@ final class _ProductionIncrementalCacheDriver
   late String _checkpointPath;
   late String _snapshotPath;
   late String _latestPath;
-  JsonlCheckpoint? _checkpoint;
+  final CheckpointStore Function(String, String) open;
+  CheckpointStore? _checkpoint;
   String _input = 'v1';
-  final Map<String, String> _lastSavedInput = <String, String>{};
+  final _promoted = <String>{};
+  bool _awaitingFinish = false;
   late Tally _tally;
   CliSnapshot? _temporary;
   CliSnapshot? _published;
@@ -333,12 +361,9 @@ final class _ProductionIncrementalCacheDriver
   @override
   Set<String> get stateKeys => const {
     'inputVersion',
-    'checkpoint1',
-    'checkpoint2',
-    'checkpointed1',
-    'checkpointed2',
-    'savedInput1',
-    'savedInput2',
+    'promoted1',
+    'promoted2',
+    'awaitingFinish',
     'stored1v1',
     'stored1v2',
     'stored2v1',
@@ -364,13 +389,14 @@ final class _ProductionIncrementalCacheDriver
       if (file.existsSync()) file.deleteSync();
     }
     _input = 'v1';
-    _lastSavedInput.clear();
+    _promoted.clear();
+    _awaitingFinish = false;
     _tally = _newTally();
     _temporary = null;
     _published = null;
     _crashed = false;
     _resumed = false;
-    _checkpoint = JsonlCheckpoint(_checkpointPath, _input);
+    _checkpoint = open(_checkpointPath, _input);
     return _CacheReplayState(
       model: const cache_qnt.IncrementalCacheMachine().initial(),
     );
@@ -403,16 +429,20 @@ final class _ProductionIncrementalCacheDriver
         final index = key == 'k1' ? 0 : 1;
         final status = _tally.report[index]!.status.wireName;
         _checkpoint!.save(_jobs[index], _outcome(status));
-        _lastSavedInput[key] = _input;
+        _promoted.add(key);
       case cache_qnt.ChangeInput(:final version):
+        _promoted.clear();
+        _awaitingFinish = false;
         _checkpoint?.close();
         _input = version;
-        _checkpoint = JsonlCheckpoint(_checkpointPath, _input);
+        _checkpoint = open(_checkpointPath, _input);
         _tally = _newTally();
         _temporary = null;
         _crashed = false;
         _resumed = false;
       case cache_qnt.Crash():
+        _promoted.clear();
+        _awaitingFinish = false;
         _checkpoint?.close();
         _checkpoint = null;
         _tally = _newTally();
@@ -420,15 +450,25 @@ final class _ProductionIncrementalCacheDriver
         _crashed = true;
         _resumed = false;
       case cache_qnt.Resume():
-        _checkpoint ??= JsonlCheckpoint(_checkpointPath, _input);
+        _checkpoint ??= open(_checkpointPath, _input);
         _tally = _newTally();
         _checkpoint!.restore(_jobs, _tally, killMatrix: false);
         _expectRestored(next, _tally);
+        for (final job in _jobs) {
+          if (_tally.report[job.index]!.source == 'reuse') {
+            _promoted.add(job.entry.mutant.key);
+          }
+        }
         _crashed = false;
         _resumed = true;
       case cache_qnt.BuildTemporary():
         _temporary = _snapshotFor();
+      case cache_qnt.Finish():
+        _checkpoint!.finish();
+        _promoted.clear();
+        _awaitingFinish = false;
       case cache_qnt.Publish():
+        _awaitingFinish = true;
         final snapshot = _temporary;
         if (snapshot == null) {
           throw StateError(
@@ -460,16 +500,11 @@ final class _ProductionIncrementalCacheDriver
       for (final result in _temporary?.results ?? const <MutantResult>[])
         result.key: result.status.wireName,
     };
-    final latest1 = _latestSaved('k1');
-    final latest2 = _latestSaved('k2');
     return {
       'inputVersion': mbt.ItfString(_input),
-      'checkpoint1': mbt.ItfString(latest1.status ?? 'Survived'),
-      'checkpoint2': mbt.ItfString(latest2.status ?? 'Survived'),
-      'checkpointed1': mbt.ItfBool(latest1.saved),
-      'checkpointed2': mbt.ItfBool(latest2.saved),
-      'savedInput1': mbt.ItfString(_lastSavedInput['k1'] ?? 'None'),
-      'savedInput2': mbt.ItfString(_lastSavedInput['k2'] ?? 'None'),
+      'promoted1': mbt.ItfBool(_promoted.contains('k1')),
+      'promoted2': mbt.ItfBool(_promoted.contains('k2')),
+      'awaitingFinish': mbt.ItfBool(_awaitingFinish),
       'stored1v1': mbt.ItfString(_stored('k1', 'v1')?.status ?? 'None'),
       'stored1v2': mbt.ItfString(_stored('k1', 'v2')?.status ?? 'None'),
       'stored2v1': mbt.ItfString(_stored('k2', 'v1')?.status ?? 'None'),
@@ -488,15 +523,8 @@ final class _ProductionIncrementalCacheDriver
     };
   }
 
-  ({bool saved, String? status}) _latestSaved(String key) {
-    final version = _lastSavedInput[key];
-    if (version == null) return (saved: false, status: null);
-    final entry = _stored(key, version);
-    return (saved: entry != null, status: entry?.status);
-  }
-
   _SavedVerdict? _stored(String key, String version) {
-    final checkpoint = JsonlCheckpoint(_checkpointPath, version);
+    final checkpoint = open(_checkpointPath, version);
     final tally = _newTally();
     try {
       checkpoint.restore(_jobs, tally, killMatrix: false);
