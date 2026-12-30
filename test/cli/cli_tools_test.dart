@@ -245,14 +245,16 @@ int add(int a, int b) => a - b;
             .writeAsStringSync('one\ntwo\nthree\nfour\n');
         final adapter = File(p.join(dir.path, 'adapter.py'));
         adapter.writeAsStringSync(r'''
-import json, sys
+import json, os, sys, time
+from pathlib import Path
+root = Path(__file__).parent
 req = json.load(sys.stdin)
 op = req.get("op")
 out = {"protocol": 1, "op": op}
 if op == "describe":
     out.update(name="toy", extension=".toy", globalPaths=["tests/", "config"])
 elif op == "fingerprint":
-    out["stamp"] = "stamp-v1"
+    out["stamp"] = (root / "stamp").read_text()
 elif op == "baseline":
     out["passed"] = True
 elif op == "discover":
@@ -262,6 +264,20 @@ elif op == "discover":
     ]
 elif op == "execute":
     ids = req["ids"]
+    mode = os.environ["ADAPTER_MODE"]
+    with (root / "executions").open("a") as log:
+        print(ids[0], file=log)
+    if mode == "interrupt" and len((root / "executions").read_text().splitlines()) == 2:
+        sys.exit(9)
+    if mode == "parallel":
+        assert req["jobs"] == 1
+        (root / (ids[0] + ".ready")).touch()
+        for attempt in range(200):
+            if len(list(root.glob("*.ready"))) == 2:
+                break
+            time.sleep(0.025)
+        else:
+            sys.exit(8)
     inventory = {site["id"]: site for site in req["inventory"]}
     outcomes = {"m1": "CaughtMutant", "m2": "MissedMutant"}
     rows = []
@@ -272,19 +288,44 @@ elif op == "execute":
     out["records"] = rows
 json.dump(out, sys.stdout)
 ''');
-        final result = await runCli(
-          <String>[
+        final stamp = File(p.join(dir.path, 'stamp'))..writeAsStringSync('v1');
+        final log = File(p.join(dir.path, 'executions'));
+        Future<ProcessResult> runAdapter(String mode) => runCli(
+          [
             '--root',
             dir.path,
             '--runner',
             'external',
             '--reporter',
             'text',
+            '--concurrency',
+            mode == 'parallel' ? '2' : '1',
+            '--max-workers',
+            '2',
           ],
-          environment: <String, String>{
+          environment: {
             'MUTATOR_EXTERNAL_COMMAND': 'python3 ${adapter.path}',
+            'ADAPTER_MODE': mode,
           },
         );
+        final interrupted = await runAdapter('interrupt');
+        expect(interrupted.exitCode, isNot(0));
+        expect(log.readAsLinesSync(), hasLength(2));
+        stamp.writeAsStringSync('v2');
+        log.deleteSync();
+        final result = await runAdapter('resume');
+        expect(log.readAsLinesSync(), unorderedEquals(['m1', 'm2']));
+        stamp.writeAsStringSync('v3');
+        final parallel = await runAdapter('parallel');
+        expect(
+          parallel.exitCode,
+          0,
+          reason: '${parallel.stdout}\n${parallel.stderr}',
+        );
+        expect(parallel.stdout, contains('Killed 1'));
+        expect(parallel.stdout, contains('Survived 1'));
+        expect(File(p.join(dir.path, 'm1.ready')).existsSync(), isTrue);
+        expect(File(p.join(dir.path, 'm2.ready')).existsSync(), isTrue);
         expect(
           result.exitCode,
           0,

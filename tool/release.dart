@@ -203,17 +203,8 @@ Future<void> _release(
     'refs/tags/$version',
   ]);
   _check(localTag.exitCode != 0, 'tag $version already exists locally');
-  final remoteTag = await _git([
-    'ls-remote',
-    '--tags',
-    remote,
-    'refs/tags/$version',
-  ]);
-  _check(
-    (remoteTag.stdout as String).trim().isEmpty,
-    'tag $version already exists on $remote',
-  );
-  if (await _isPublished(package, version)) {
+  await checkRemoteTag(remote, version);
+  if (await isPublished(package, version)) {
     throw ReleaseError('$package $version is already published on pub.dev');
   }
 
@@ -329,11 +320,11 @@ Future<void> _release(
     }
 
     _step('Commit');
-    await _git(['add', '--', pubspecPath, mtePath, changelogPath]);
-    final commit = await _git(['commit', '-m', 'chore(release): $version']);
-    if (commit.exitCode != 0) {
-      throw ReleaseError('git commit failed:\n${_combined(commit)}');
-    }
+    await commitReleaseFiles(Directory.current.path, version, [
+      pubspecPath,
+      mtePath,
+      changelogPath,
+    ]);
     committed = true;
 
     if (!skipPublish) {
@@ -434,6 +425,39 @@ Future<String> _gitOut(List<String> args) async {
   return (result.stdout as String).trim();
 }
 
+Future<void> checkRemoteTag(String remote, String version) async {
+  final remoteTag = await _gitOut([
+    'ls-remote',
+    '--tags',
+    remote,
+    'refs/tags/$version',
+  ]);
+  _check(remoteTag.isEmpty, 'tag $version already exists on $remote');
+}
+
+Future<void> commitReleaseFiles(
+  String root,
+  String version,
+  List<String> files,
+) async {
+  try {
+    await _gitOut(['-C', root, 'add', '--', ...files]);
+    await _gitOut(['-C', root, 'commit', '-m', 'chore(release): $version']);
+  } on ReleaseError {
+    await _gitOut([
+      '-C',
+      root,
+      'restore',
+      '--source=HEAD',
+      '--staged',
+      '--worktree',
+      '--',
+      ...files,
+    ]);
+    rethrow;
+  }
+}
+
 Future<ProcessResult> _runDart(
   List<String> args, {
   bool capture = false,
@@ -458,37 +482,41 @@ Future<ProcessResult> _runDart(
   return result;
 }
 
-Future<bool> _isPublished(String package, String version) async {
+Future<bool> isPublished(
+  String package,
+  String version, {
+  Uri? endpoint,
+}) async {
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
   try {
     final request = await client.getUrl(
-      Uri.parse('https://pub.dev/api/packages/$package'),
+      endpoint ?? Uri.parse('https://pub.dev/api/packages/$package'),
     );
     final response = await request.close().timeout(const Duration(seconds: 15));
-    final body = await response.transform(utf8.decoder).join();
+
     if (response.statusCode == 404) {
       return false;
     }
     if (response.statusCode != 200) {
-      stdout.writeln(
-        '[release] Warning: pub.dev returned ${response.statusCode}; '
-        'skipping published-version check.',
-      );
-      return false;
+      throw ReleaseError('pub.dev returned HTTP ${response.statusCode}');
     }
+    final body = await response
+        .transform(utf8.decoder)
+        .join()
+        .timeout(const Duration(seconds: 15));
     final decoded = jsonDecode(body);
-    if (decoded is Map<String, Object?> && decoded['versions'] is List) {
-      return (decoded['versions']! as List<Object?>).any(
-        (Object? entry) =>
-            entry is Map<String, Object?> && entry['version'] == version,
-      );
+    if (decoded case {'versions': final List<Object?> versions}) {
+      if (versions.every(
+        (entry) => entry is Map && entry['version'] is String,
+      )) {
+        return versions.any((entry) => (entry as Map)['version'] == version);
+      }
     }
-    return false;
-  } on Object catch (error) {
-    stdout.writeln(
-      '[release] Warning: could not check pub.dev ($error); continuing.',
-    );
-    return false;
+    throw ReleaseError('Unexpected pub.dev versions response');
+  } on ReleaseError {
+    rethrow;
+  } on Exception catch (error) {
+    throw ReleaseError('Could not verify published versions: $error');
   } finally {
     client.close(force: true);
   }

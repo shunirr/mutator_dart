@@ -15,6 +15,20 @@ import 'package:args/args.dart';
 import 'package:path/path.dart' as p;
 
 Future<void> main(List<String> arguments) async {
+  exitCode = await runBootstrap(
+    arguments,
+    Directory.current.absolute.path,
+    stdout,
+    stderr,
+  );
+}
+
+Future<int> runBootstrap(
+  List<String> arguments,
+  String rootDir,
+  StringSink out,
+  StringSink err,
+) async {
   final parser = ArgParser()
     ..addMultiOption(
       'target',
@@ -52,21 +66,19 @@ Future<void> main(List<String> arguments) async {
   try {
     args = parser.parse(arguments);
   } on FormatException catch (e) {
-    stderr.writeln('Error: ${e.message}');
-    stderr.writeln(parser.usage);
-    exitCode = 1;
-    return;
+    err.writeln('Error: ${e.message}');
+    err.writeln(parser.usage);
+    return 1;
   }
 
   if (args.flag('help')) {
-    stdout.writeln(
+    out.writeln(
       'Usage: dart run tool/bootstrap_mutate.dart --target <files> --test <tests> [--min-score 90]',
     );
-    stdout.writeln(parser.usage);
-    return;
+    out.writeln(parser.usage);
+    return 0;
   }
 
-  final rootDir = Directory.current.absolute.path;
   final targets = _expandList(args.multiOption('target'))
       .map((String f) => _normalizeRelative(rootDir, f))
       .toList();
@@ -79,42 +91,54 @@ Future<void> main(List<String> arguments) async {
   final verbose = args.flag('verbose');
 
   if (targets.isEmpty || tests.isEmpty) {
-    stderr.writeln('Error: both --target and --test are required.');
-    stderr.writeln(parser.usage);
-    exitCode = 1;
-    return;
+    err.writeln('Error: both --target and --test are required.');
+    err.writeln(parser.usage);
+    return 1;
   }
-  if (minScore == null || minScore < 0 || minScore > 100) {
-    stderr.writeln('Error: --min-score must be between 0 and 100.');
-    exitCode = 1;
-    return;
+  if (minScore == null ||
+      !minScore.isFinite ||
+      minScore < 0 ||
+      minScore > 100) {
+    err.writeln('Error: --min-score must be between 0 and 100.');
+    return 1;
   }
   if (concurrency == null || concurrency < 1) {
-    stderr.writeln('Error: --concurrency must be >= 1.');
-    exitCode = 1;
-    return;
+    err.writeln('Error: --concurrency must be >= 1.');
+    return 1;
   }
   if (timeoutSec == null || timeoutSec < 1) {
-    stderr.writeln('Error: --timeout must be >= 1.');
-    exitCode = 1;
-    return;
+    err.writeln('Error: --timeout must be >= 1.');
+    return 1;
   }
 
   for (final target in targets) {
     final file = File(p.join(rootDir, target));
+    if (!p.isWithin(rootDir, file.path) ||
+        (file.existsSync() &&
+            !p.isWithin(
+              Directory(rootDir).resolveSymbolicLinksSync(),
+              file.resolveSymbolicLinksSync(),
+            )) ||
+        const {
+          '.git',
+          '.mutator',
+          '.dart_tool',
+        }.contains(p.split(target).first)) {
+      err.writeln(
+        'Error: target must be inside the project source tree: $target',
+      );
+      return 1;
+    }
     if (!file.existsSync()) {
-      stderr.writeln('Error: target file not found: $target');
-      exitCode = 1;
-      return;
+      err.writeln('Error: target file not found: $target');
+      return 1;
     }
   }
 
   final dartExe = Platform.resolvedExecutable;
 
   // 1. Baseline check
-  stdout.writeln(
-    '[bootstrap_mutate] Running baseline tests: ${tests.join(' ')}',
-  );
+  out.writeln('[bootstrap_mutate] Running baseline tests: ${tests.join(' ')}');
   final baseline = await _runDartTest(
     dartExe: dartExe,
     workingDirectory: rootDir,
@@ -122,12 +146,11 @@ Future<void> main(List<String> arguments) async {
     timeout: Duration(seconds: math.max(timeoutSec * 2, 60)),
   );
   if (baseline.timedOut || baseline.exitCode != 0) {
-    stderr.writeln(
+    err.writeln(
       '[bootstrap_mutate] Baseline tests failed (exit=${baseline.exitCode}, timedOut=${baseline.timedOut}).',
     );
-    stderr.writeln(baseline.output);
-    exitCode = 4;
-    return;
+    err.writeln('${baseline.output}\n${baseline.errors}');
+    return 4;
   }
 
   // 2. Collect AST mutants deterministically
@@ -139,14 +162,14 @@ Future<void> main(List<String> arguments) async {
     mutants.addAll(_discoverMutants(target, source));
   }
 
-  stdout.writeln(
+  out.writeln(
     '[bootstrap_mutate] Discovered ${mutants.length} mutant(s) across ${targets.length} file(s).',
   );
   if (mutants.isEmpty) {
-    stdout.writeln(
+    out.writeln(
       '[bootstrap_mutate] Score: 100.0% (0/0) >= ${minScore.toStringAsFixed(1)}%',
     );
-    return;
+    return 0;
   }
 
   // 3. Create isolated shadow workspaces and evaluate mutants in parallel
@@ -156,7 +179,7 @@ Future<void> main(List<String> arguments) async {
 
   try {
     for (var w = 0; w < workerCount; w++) {
-      shadows.add(_createShadowWorkspace(rootDir, targets));
+      shadows.add(createShadowWorkspace(rootDir, targets));
     }
 
     var nextIndex = 0;
@@ -185,7 +208,7 @@ Future<void> main(List<String> arguments) async {
           final status = _classify(run);
           outcomes[index] = _MutantOutcome(mutant: mutant, status: status);
           if (verbose) {
-            stdout.writeln(
+            out.writeln(
               '  [${status.name.padRight(12)}] ${mutant.file}:${mutant.line}:${mutant.column} '
               '(${mutant.mutator}) `${mutant.original}` -> `${mutant.replacement}`',
             );
@@ -237,29 +260,28 @@ Future<void> main(List<String> arguments) async {
   final score = scored == 0 ? 100.0 : (detected / scored) * 100.0;
 
   if (survivors.isNotEmpty) {
-    stdout.writeln(
-      '[bootstrap_mutate] Surviving mutants (${survivors.length}):',
-    );
+    out.writeln('[bootstrap_mutate] Surviving mutants (${survivors.length}):');
     for (final m in survivors) {
-      stdout.writeln(
+      out.writeln(
         '  SURVIVED ${m.file}:${m.line}:${m.column} [${m.mutator}] `${m.original}` -> `${m.replacement}`',
       );
     }
   }
 
-  stdout.writeln(
+  out.writeln(
     '[bootstrap_mutate] Summary: killed=$killed timeout=$timedOut survived=$survived '
     'compileError=$compileErrors | score=${score.toStringAsFixed(2)}% '
     '(min=${minScore.toStringAsFixed(2)}%)',
   );
 
   if (score < minScore) {
-    stderr.writeln(
+    err.writeln(
       '[bootstrap_mutate] FAILED: mutation score ${score.toStringAsFixed(2)}% '
       'is below minimum ${minScore.toStringAsFixed(2)}%.',
     );
-    exitCode = 2;
+    return 2;
   }
+  return 0;
 }
 
 enum _OutcomeStatus { killed, timeout, survived, compileError }
@@ -298,11 +320,13 @@ final class _TestRun {
     required this.exitCode,
     required this.timedOut,
     required this.output,
+    required this.errors,
   });
 
   final int exitCode;
   final bool timedOut;
   final String output;
+  final String errors;
 }
 
 List<String> _expandList(List<String> values) {
@@ -475,32 +499,18 @@ final class _MutantCollector extends RecursiveAstVisitor<void> {
       expr is StringLiteral || expr is AdjacentStrings;
 }
 
-Directory _createShadowWorkspace(String rootDir, List<String> targets) {
+Directory createShadowWorkspace(String rootDir, List<String> targets) {
   final shadow = Directory.systemTemp.createTempSync('mutator_bootstrap_');
-  final targetSet = targets.map(p.normalize).toSet();
-
-  // Mirror top-level entries except `lib` and `.dart_tool`.
-  for (final entity in Directory(rootDir).listSync(followLinks: false)) {
-    final base = p.basename(entity.path);
-    if (base == '.git' ||
-        base == '.dart_tool' ||
-        base == '.mutator' ||
-        base == 'lib') {
-      continue;
+  // Create writable paths before introducing any links into the shadow.
+  for (final target in targets) {
+    final destination = File(p.join(shadow.path, target));
+    if (!p.isWithin(shadow.path, destination.path)) {
+      throw ArgumentError.value(target, 'target', 'outside workspace');
     }
-    Link(p.join(shadow.path, base)).createSync(entity.path);
+    destination.parent.createSync(recursive: true);
+    File(p.join(rootDir, target)).copySync(destination.path);
   }
-
-  // Mirror `lib/` with real copies for targets and symlinks for other files.
-  final srcLib = Directory(p.join(rootDir, 'lib'));
-  if (srcLib.existsSync()) {
-    _mirrorDirectory(
-      rootDir: rootDir,
-      srcDir: srcLib,
-      dstDir: Directory(p.join(shadow.path, 'lib')),
-      targetSet: targetSet,
-    );
-  }
+  _linkShadowInputs(Directory(rootDir), shadow, topLevel: true);
 
   // Rewrite `.dart_tool/package_config.json` so this package points to shadowDir.
   final srcPkgCfgFile = File(
@@ -552,30 +562,22 @@ Directory _createShadowWorkspace(String rootDir, List<String> targets) {
   return shadow;
 }
 
-void _mirrorDirectory({
-  required String rootDir,
-  required Directory srcDir,
-  required Directory dstDir,
-  required Set<String> targetSet,
+void _linkShadowInputs(
+  Directory source,
+  Directory shadow, {
+  bool topLevel = false,
 }) {
-  dstDir.createSync(recursive: true);
-  for (final entity in srcDir.listSync(followLinks: false)) {
-    final base = p.basename(entity.path);
-    final dstPath = p.join(dstDir.path, base);
-    if (entity is Directory) {
-      _mirrorDirectory(
-        rootDir: rootDir,
-        srcDir: entity,
-        dstDir: Directory(dstPath),
-        targetSet: targetSet,
-      );
-    } else if (entity is File) {
-      final rel = p.normalize(p.relative(entity.path, from: rootDir));
-      if (targetSet.contains(rel)) {
-        entity.copySync(dstPath);
-      } else {
-        Link(dstPath).createSync(entity.path);
-      }
+  for (final entry in source.listSync(followLinks: false)) {
+    final name = p.basename(entry.path);
+    if (topLevel && const {'.git', '.dart_tool', '.mutator'}.contains(name)) {
+      continue;
+    }
+    final destination = p.join(shadow.path, name);
+    final type = FileSystemEntity.typeSync(destination, followLinks: false);
+    if (type == FileSystemEntityType.directory) {
+      _linkShadowInputs(Directory(entry.path), Directory(destination));
+    } else if (type == FileSystemEntityType.notFound) {
+      Link(destination).createSync(entry.path);
     }
   }
 }
@@ -589,12 +591,11 @@ Future<_TestRun> _runDartTest({
   final process = await Process.start(dartExe, <String>[
     'test',
     '--fail-fast',
-    '--reporter=compact',
+    '--reporter=json',
     ...tests,
   ], workingDirectory: workingDirectory);
-  final buffer = StringBuffer();
-  final stdoutSub = process.stdout.transform(utf8.decoder).listen(buffer.write);
-  final stderrSub = process.stderr.transform(utf8.decoder).listen(buffer.write);
+  final output = process.stdout.transform(utf8.decoder).join();
+  final errors = process.stderr.transform(utf8.decoder).join();
 
   var timedOut = false;
   final timer = Timer(timeout, () {
@@ -604,13 +605,13 @@ Future<_TestRun> _runDartTest({
 
   final code = await process.exitCode;
   timer.cancel();
-  await stdoutSub.cancel();
-  await stderrSub.cancel();
+  final streams = await Future.wait([output, errors]);
 
   return _TestRun(
     exitCode: code,
     timedOut: timedOut,
-    output: buffer.toString(),
+    output: streams.first,
+    errors: streams.last,
   );
 }
 
@@ -621,12 +622,39 @@ _OutcomeStatus _classify(_TestRun run) {
   if (run.exitCode == 0) {
     return _OutcomeStatus.survived;
   }
-  final out = run.output;
-  if (out.contains('Some tests failed.')) {
-    return _OutcomeStatus.killed;
+  final loadingTests = <int>{};
+  var failedTest = false;
+  for (final line in const LineSplitter().convert(run.output)) {
+    if (!line.startsWith('{')) continue;
+    Object? event;
+    try {
+      event = jsonDecode(line);
+    } on FormatException {
+      continue;
+    }
+    if (event
+        case {
+          'type': 'testStart',
+          'test': {
+            'id': final int id,
+            'groupIDs': [],
+            'name': final String name,
+          },
+        }
+        when name.startsWith('loading ')) {
+      loadingTests.add(id);
+    }
+    if (event case {
+      'type': 'testDone',
+      'testID': final int id,
+      'result': 'failure' || 'error',
+    }) {
+      if (loadingTests.contains(id)) return _OutcomeStatus.compileError;
+      failedTest = true;
+    }
   }
-  if (out.contains('Failed to load') && out.contains('Error:')) {
-    return _OutcomeStatus.compileError;
-  }
-  return _OutcomeStatus.killed;
+  if (failedTest) return _OutcomeStatus.killed;
+  throw StateError(
+    'Test runner failed without a test verdict: ${run.output}\n${run.errors}',
+  );
 }

@@ -467,6 +467,9 @@ Future<Session> _createSession(
   String root,
   RunOptions options,
 ) async {
+  final concurrency = math.max(1, options.concurrency ?? 1);
+  final total = options.maxWorkers;
+  final budget = total == null ? null : math.max(1, total ~/ concurrency);
   switch (setup.runner) {
     case RunnerKind.dartTest:
     case RunnerKind.flutterTest:
@@ -475,7 +478,8 @@ Future<Session> _createSession(
         root: root,
         sourceFiles: setup.files,
         instrumentOptions: setup.instrumentOptions,
-        maxWorkers: options.maxWorkers,
+        // TODO(integrate-bc): Pass isFlutter: setup.runner == RunnerKind.flutterTest.
+        maxWorkers: budget,
         maxHeapMb: options.maxHeapMb,
         earlyExit: !options.killMatrix,
         killMatrix: options.killMatrix,
@@ -500,7 +504,7 @@ Future<Session> _createSession(
       return ExternalAdapterSession.connect(
         rootDir: root,
         command: command,
-        jobs: options.concurrency ?? 1,
+        jobs: math.min(concurrency, budget ?? concurrency),
       );
     case RunnerKind.vitest:
     case RunnerKind.jest:
@@ -1842,6 +1846,7 @@ Future<Report> runMutation(RunOptions options) async {
           options.timeoutFactor,
           _sortedEntries(sourceHashes),
           _sortedEntries(finalTestFiles),
+          if (session is ExternalAdapterSession) session.fingerprint,
         ]),
       );
       checkpoint = openCheckpoint(
