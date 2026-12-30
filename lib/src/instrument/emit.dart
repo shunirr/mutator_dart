@@ -30,7 +30,6 @@ Set<String> emitPlacement(
 }) {
   if (placement.mutants.isEmpty) return const <String>{};
   final node = placement.frame.node;
-  final original = source.substring(node.offset, node.end);
   String mutated(Mutant mutant) =>
       source.substring(node.offset, mutant.range.start) +
       mutant.replacement +
@@ -49,11 +48,13 @@ Set<String> emitPlacement(
   switch (placement.kind) {
     case PlacementKind.expression:
       final weak = weakProbes
-          ? _weakProbe(placement, original, mutated, indexOf, weakKeys)
+          ? _weakProbe(placement, mutated, indexOf, weakKeys)
           : null;
-      final probe = weak == null ? coverage : '($coverage, $weak)';
       const marker = '\u0000mutator-original\u0000';
-      var fallback = '($probe, ($marker)).\$2';
+      final value = weak == null
+          ? '($marker)'
+          : '$runtimeWeak(($marker), $runtimeCollect ? $weak : null)';
+      var fallback = '($coverage, $value).\$2';
       for (final mutant in placement.mutants.reversed) {
         fallback = '(${active(mutant)} ? (${mutated(mutant)}) : $fallback)';
       }
@@ -121,9 +122,7 @@ void emitStepGuards(
 ) {
   if (unit.directives.isNotEmpty) {
     final end = unit.directives.last.end;
-    final at = _lineEnd(source, end);
-    final separator = at > end ? '' : '\n';
-    return (offset: at, text: '$separator$header\n');
+    return (offset: end, text: '\n$header\n');
   }
   var at = source.startsWith('#!') ? _lineEnd(source, 0) : 0;
   if (source.substring(at).startsWith('// @dart=')) at = _lineEnd(source, at);
@@ -132,24 +131,28 @@ void emitStepGuards(
 
 String? _weakProbe(
   InstrumentPlacement placement,
-  String source,
   String Function(Mutant) mutated,
   Map<String, int> indexOf,
   Set<String> weakKeys,
 ) {
   final node = placement.frame.node;
-  if (node is! Expression || !_isPure(node)) return null;
+  if (node is! Expression || _pureValue(node) == null) return null;
   final pairs = <String>[];
   for (final mutant in placement.mutants) {
     if (!_weakMutators.contains(mutant.mutator)) continue;
-    if (mutant.range.start != node.offset) continue;
-    if (mutant.range.end != node.end) continue;
+    final whole =
+        mutant.range.start == node.offset && mutant.range.end == node.end;
+    final operator =
+        node is BinaryExpression &&
+        mutant.range.start == node.operator.offset &&
+        mutant.range.end == node.operator.end;
+    if (!whole && !operator) continue;
     if (_isExcludedWeakMultiplication(mutant, node)) continue;
     weakKeys.add(mutant.key);
     pairs.add('${indexOf[mutant.key]}, (${mutated(mutant)})');
   }
   if (pairs.isEmpty) return null;
-  return '$runtimeWeak(($source), <Object?>[${pairs.join(', ')}])';
+  return '<Object?>[${pairs.join(', ')}]';
 }
 
 const Set<String> _weakMutators = <String>{
@@ -163,34 +166,48 @@ bool _isExcludedWeakMultiplication(Mutant mutant, Expression node) =>
     node is BinaryExpression &&
     node.operator.lexeme == '*';
 
-bool _isPure(Expression expression) => switch (expression) {
-  ParenthesizedExpression(:final expression) => _isPure(expression),
-  SimpleIdentifier() || ThisExpression() => true,
-  IntegerLiteral() ||
-  DoubleLiteral() ||
-  BooleanLiteral() ||
-  NullLiteral() ||
-  StringLiteral() => true,
-  PrefixExpression(:final operator, :final operand)
-      when const <String>{'!', '+', '-', '~'}.contains(operator.lexeme) =>
-    _isPure(operand),
-  BinaryExpression(:final operator, :final leftOperand, :final rightOperand)
-      when const <String>{
-        '+',
-        '-',
-        '*',
-        '/',
-        '%',
-        '<',
-        '<=',
-        '>',
-        '>=',
-        '==',
-        '!=',
-      }.contains(operator.lexeme) =>
-    _isPure(leftOperand) && _isPure(rightOperand),
-  _ => false,
-};
+// The parser does not resolve operators. Only admit combinations implemented
+// by the primitive receiver itself, so extension operators cannot run here.
+enum _Primitive { number, boolean, string, nullValue }
+
+_Primitive? _pureValue(Expression expression) {
+  switch (expression) {
+    case ParenthesizedExpression(:final expression):
+      return _pureValue(expression);
+    case IntegerLiteral() || DoubleLiteral():
+      return _Primitive.number;
+    case BooleanLiteral():
+      return _Primitive.boolean;
+    case SimpleStringLiteral():
+      return _Primitive.string;
+    case NullLiteral():
+      return _Primitive.nullValue;
+    case PrefixExpression(:final operator, :final operand):
+      final value = _pureValue(operand);
+      if (operator.lexeme == '!' && value == _Primitive.boolean) return value;
+      if (operator.lexeme == '-' && value == _Primitive.number) return value;
+      return null;
+    case BinaryExpression(
+      :final operator,
+      :final leftOperand,
+      :final rightOperand,
+    ):
+      final left = _pureValue(leftOperand);
+      final right = _pureValue(rightOperand);
+      if (left == null || right == null) return null;
+      if (operator.lexeme == '==' || operator.lexeme == '!=') {
+        return _Primitive.boolean;
+      }
+      if (left != _Primitive.number || right != _Primitive.number) return null;
+      return switch (operator.lexeme) {
+        '+' || '-' || '*' || '/' || '%' || '~/' => _Primitive.number,
+        '<' || '<=' || '>' || '>=' => _Primitive.boolean,
+        _ => null,
+      };
+    default:
+      return null;
+  }
+}
 
 int _lineEnd(String source, int start) {
   final newline = source.indexOf('\n', start);

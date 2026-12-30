@@ -20,6 +20,7 @@ final class PlacementTarget {
 /// that owns the `const` keyword. Contexts such as annotations and constant
 /// patterns have no runtime expression boundary and cannot be instrumented.
 PlacementTarget? findPlacement(AstFrame anchor) {
+  if (_canBreakPromotion(anchor.node)) return null;
   final constant = _constantExpressionBoundary(anchor);
   if (constant.blocked) return null;
   if (constant.frame case final AstFrame frame) {
@@ -47,6 +48,64 @@ PlacementTarget? findPlacement(AstFrame anchor) {
     }
   }
   return null;
+}
+
+// Switching the result of a type or null test can invalidate promotions in
+// a branch or after an early return. Leave these guards for direct application.
+bool _canBreakPromotion(AstNode anchor) {
+  for (AstNode? node = anchor; node is Expression; node = node.parent) {
+    final parent = node.parent;
+    final guardsBranch = switch (parent) {
+      IfStatement(:final expression) ||
+      IfElement(:final expression) => identical(expression, node),
+      WhileStatement(:final condition) ||
+      ConditionalExpression(:final condition) ||
+      DoStatement(:final condition) => identical(condition, node),
+      ForParts(:final condition) => identical(condition, node),
+      BinaryExpression(:final operator, :final leftOperand) =>
+        (operator.lexeme == '&&' || operator.lexeme == '||') &&
+            identical(leftOperand, node),
+      AssertStatement(:final condition) => identical(condition, node),
+      _ => false,
+    };
+    if (!guardsBranch) continue;
+    var promotes = false;
+    walkDartNode(node, (frame) {
+      final test = frame.node;
+      final subject = switch (test) {
+        IsExpression(:final expression) => expression,
+        BinaryExpression(
+          :final operator,
+          :final leftOperand,
+          :final rightOperand,
+        )
+            when operator.lexeme == '==' || operator.lexeme == '!=' =>
+          leftOperand is NullLiteral
+              ? rightOperand
+              : rightOperand is NullLiteral
+              ? leftOperand
+              : null,
+        _ => null,
+      };
+      if (subject == null) return true;
+      final name = subject.unParenthesized.endToken;
+      if (!name.isIdentifier) return true;
+      final end = test.thisOrAncestorOfType<FunctionBody>()?.end ?? parent!.end;
+      for (
+        var token = test.endToken.next;
+        token != null && token.offset < end;
+        token = token.next
+      ) {
+        if (token.lexeme == name.lexeme) {
+          promotes = true;
+          break;
+        }
+      }
+      return !promotes;
+    });
+    if (promotes) return true;
+  }
+  return false;
 }
 
 /// True when runtime code cannot be inserted anywhere inside this anchor.
@@ -105,6 +164,7 @@ bool _expressionAllowed(AstFrame frame) {
   final node = frame.node;
   final parent = frame.parent!.node;
 
+  if (parent is AdjacentStrings) return false;
   if (node is SuperExpression) return false;
   if (_insideNamedArgument(frame) || _insideInitializerSuperCall(frame)) {
     return false;
@@ -133,6 +193,13 @@ bool _isVoidStatementContext(AstFrame frame, Expression node) {
   AstFrame? boundary;
   for (AstFrame? frame = anchor; frame != null; frame = frame.parent) {
     final node = frame.node;
+    if (node is ConstructorDeclaration &&
+        node.constKeyword != null &&
+        node.initializers.any(
+          (initializer) => _containsNode(initializer, anchor.node),
+        )) {
+      return (frame: null, blocked: true);
+    }
     if (node is Annotation ||
         node is DartPattern ||
         node is EnumConstantDeclaration ||
@@ -155,6 +222,7 @@ bool _isVoidStatementContext(AstFrame frame, Expression node) {
 
 bool _hasConstKeyword(Expression expression) => switch (expression) {
   InstanceCreationExpression(:final isConst) => isConst,
+  RecordLiteral(:final constKeyword) => constKeyword != null,
   ListLiteral(:final constKeyword) => constKeyword != null,
   SetOrMapLiteral(:final constKeyword) => constKeyword != null,
   _ => false,

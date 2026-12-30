@@ -10,22 +10,71 @@ import '../ast/walker.dart';
 /// loop body must not have effects that could alter the counter or bound, exit
 /// early, suspend, or invoke user code.
 Map<AstNode, AstNode> loopStepHelpers(CompilationUnit unit) {
-  final functions = <String, AstNode>{};
+  final functions = <String, Map<AstNode, AstNode>>{};
+  final references = <SimpleIdentifier>[];
+  final declarationOffsets = <int>{};
+  void register(String name, int offset, AstNode declaration, AstNode helper) {
+    final scope = declaration.thisOrAncestorOfType<Block>() ?? unit;
+    (functions[name] ??= {})[scope] = helper;
+    declarationOffsets.add(offset);
+  }
+
   final loops = <ForStatement>[];
 
   walkDartAst(unit, (AstFrame frame) {
     final node = frame.node;
-    if (node is FunctionDeclaration) {
-      functions[node.name.lexeme] = node;
+    if (node is FunctionDeclaration && !node.isGetter && !node.isSetter) {
+      register(node.name.lexeme, node.name.offset, node, node);
     } else if (node is VariableDeclaration &&
         node.initializer is FunctionExpression &&
-        frame.parent?.node is VariableDeclarationList) {
-      functions[node.name.lexeme] = node.initializer!;
+        (node.parent?.parent is TopLevelVariableDeclaration ||
+            node.parent?.parent is VariableDeclarationStatement)) {
+      register(node.name.lexeme, node.name.offset, node, node.initializer!);
+    } else if (node is SimpleIdentifier) {
+      references.add(node);
     } else if (node is ForStatement) {
       loops.add(node);
     }
     return true;
   });
+
+  if (loops.isEmpty || functions.isEmpty) return const {};
+
+  // Unresolved declarations (parameters, patterns, methods, etc.) may
+  // shadow a helper. Do not infer a binding when the syntax is ambiguous.
+  final referenceOffsets = references.map((id) => id.offset).toSet();
+  for (var token = unit.beginToken; !token.isEof; token = token.next!) {
+    if (!declarationOffsets.contains(token.offset) &&
+        !referenceOffsets.contains(token.offset)) {
+      functions.remove(token.lexeme);
+    }
+  }
+  AstNode? resolve(String name, AstNode use) {
+    for (AstNode? scope = use; scope != null; scope = scope.parent) {
+      final helper = functions[name]?[scope];
+      if (helper != null) return helper;
+      if (scope is ClassDeclaration ||
+          scope is MixinDeclaration ||
+          scope is ExtensionDeclaration ||
+          scope is EnumDeclaration ||
+          scope is ExtensionTypeDeclaration) {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  final uses = <AstNode, int>{};
+  final uncertain = <String>{};
+  for (final reference in references) {
+    if (!functions.containsKey(reference.name)) continue;
+    final helper = resolve(reference.name, reference);
+    if (helper != null) {
+      uses.update(helper, (n) => n + 1, ifAbsent: () => 1);
+    } else {
+      uncertain.add(reference.name);
+    }
+  }
 
   final result = <AstNode, AstNode>{};
   for (final loop in loops) {
@@ -63,11 +112,14 @@ Map<AstNode, AstNode> loopStepHelpers(CompilationUnit unit) {
         name,
       _ => null,
     };
-    if (helperName == null || !functions.containsKey(helperName)) continue;
+    final helper = helperName == null ? null : resolve(helperName, call);
+    if (helper == null || uncertain.contains(helperName) || uses[helper] != 1) {
+      continue;
+    }
     if (_bodyCanChangeStep(loop.body, counter, condition.rightOperand)) {
       continue;
     }
-    result[functions[helperName]!] = call;
+    result[helper] = call;
   }
   return Map<AstNode, AstNode>.unmodifiable(result);
 }

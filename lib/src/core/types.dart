@@ -538,22 +538,32 @@ final class ImportBinding {
     required this.local,
     required this.imported,
     required this.source,
+    this.hidden = const [],
+    this.shown,
   });
 
   factory ImportBinding.fromJson(Map<String, Object?> json) => ImportBinding(
     local: json['local']! as String,
     imported: json['imported']! as String,
     source: json['source']! as String,
+    hidden: (json['hidden'] as List?)?.cast<String>() ?? const [],
+    shown: (json['shown'] as List?)?.cast<String>(),
   );
 
   final String local;
   final String imported;
   final String source;
+  final List<String> hidden;
+  final List<String>? shown;
+  bool permits(String name) =>
+      !hidden.contains(name) && (shown?.contains(name) ?? true);
 
   Map<String, Object?> toJson() => <String, Object?>{
     'local': local,
     'imported': imported,
     'source': source,
+    if (hidden.isNotEmpty) 'hidden': hidden,
+    if (shown != null) 'shown': shown,
   };
 
   @override
@@ -562,10 +572,18 @@ final class ImportBinding {
       other is ImportBinding &&
           other.local == local &&
           other.imported == imported &&
-          other.source == source;
+          other.source == source &&
+          _listEquals(hidden, other.hidden) &&
+          _nullableListEquals(shown, other.shown);
 
   @override
-  int get hashCode => Object.hash(local, imported, source);
+  int get hashCode => Object.hash(
+    local,
+    imported,
+    source,
+    Object.hashAll(hidden),
+    _nullableListHash(shown),
+  );
 
   @override
   String toString() =>

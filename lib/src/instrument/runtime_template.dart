@@ -54,8 +54,8 @@ Object? __mCov(List<int> ids) {
   }
   return null;
 }
-Object? __mW(Object? original, List<Object?> pairs) {
-  if (!__mC) return null;
+T __mW<T>(T original, List<Object?>? pairs) {
+  if (pairs == null) return original;
   final keys = __mS['keys'] as List<Object?>;
   final bucket = __mBucket('inf');
   for (var i = 0; i + 1 < pairs.length; i += 2) {
@@ -64,7 +64,7 @@ Object? __mW(Object? original, List<Object?> pairs) {
     if (id < 0 || id >= keys.length || original == mutated) continue;
     bucket[keys[id]! as String] = 1;
   }
-  return null;
+  return original;
 }
 ''';
 }

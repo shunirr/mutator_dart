@@ -54,10 +54,6 @@ CallGraph buildCallGraph(
 
   for (final source in sources) {
     final ids = idsByFile[source.file]!;
-    final bindings = <String, ImportBinding>{
-      for (final binding in source.imports) binding.local: binding,
-    };
-
     String? targetFor(String caller, String callee) {
       for (final prefix in _scopePrefixes(caller)) {
         final local = '$prefix>$callee';
@@ -90,29 +86,21 @@ CallGraph buildCallGraph(
       final calleeParts = callee.split('.');
       final head = calleeParts.first;
       final rest = calleeParts.skip(1).join('.');
-      final binding = bindings[head];
-      if (binding != null && binding.local != '*') {
-        final other = resolve(source.file, binding.source);
-        final otherIds = other == null ? null : idsByFile[other];
-        if (other == null || otherIds == null) return null;
-        final importedName = binding.imported == '*'
+      for (final binding in source.imports) {
+        if (binding.local != '*' && binding.local != head) continue;
+        final importedName = binding.local == '*'
+            ? callee
+            : binding.imported == '*'
             ? rest
-            : rest.isEmpty
-            ? binding.imported
-            : '${binding.imported}.$rest';
-        if (importedName.isEmpty) return null;
-        return otherIds.contains(importedName)
-            ? _key(other, importedName)
-            : null;
-      }
-
-      for (final unprefixed in source.imports.where(
-        (ImportBinding item) => item.local == '*',
-      )) {
-        final other = resolve(source.file, unprefixed.source);
-        final otherIds = other == null ? null : idsByFile[other];
-        if (other != null && otherIds != null && otherIds.contains(callee)) {
-          return _key(other, callee);
+            : callee;
+        if (importedName.isEmpty ||
+            !binding.permits(importedName.split('.').first)) {
+          continue;
+        }
+        final other = resolve(source.file, binding.source);
+        if (other != null &&
+            (idsByFile[other]?.contains(importedName) ?? false)) {
+          return _key(other, importedName);
         }
       }
       return null;
