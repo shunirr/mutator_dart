@@ -749,6 +749,10 @@ MutantRunResult kernelMutantResult({
   return classifyRun(report).toRunResult(durationMs);
 }
 
+/// Converts kernel timings to milliseconds without truncating sub-millisecond runs.
+double kernelDurationMs(Duration elapsed) =>
+    elapsed.inMicroseconds / Duration.microsecondsPerMillisecond;
+
 /// High-speed kernel-isolate [Session].
 final class KernelIsolateSession implements Session {
   KernelIsolateSession({
@@ -1243,7 +1247,7 @@ final class KernelIsolateSession implements Session {
         }, clock);
         final payload = outcome.result;
         if (payload == null) {
-          final elapsed = watch.elapsedMicroseconds / 1000;
+          final elapsed = kernelDurationMs(watch.elapsed);
           return outcome.timedOut
               ? _IsolateOutcome.timedOut(elapsed)
               : _IsolateOutcome.error(outcome.errors, elapsed);
@@ -1259,7 +1263,7 @@ final class KernelIsolateSession implements Session {
       return _IsolateOutcome.result({
         ...lists,
         ...maps,
-      }, watch.elapsedMicroseconds / 1000);
+      }, kernelDurationMs(watch.elapsed));
     } finally {
       clock.stop();
     }
@@ -1296,7 +1300,7 @@ final class KernelIsolateSession implements Session {
         }
         if (map['event'] == 'result') {
           finish(
-            _IsolateOutcome.result(map, stopwatch.elapsedMicroseconds / 1000.0),
+            _IsolateOutcome.result(map, kernelDurationMs(stopwatch.elapsed)),
           );
         }
       }),
@@ -1319,7 +1323,7 @@ final class KernelIsolateSession implements Session {
                 errorMessages.isEmpty
                     ? const <String>['isolate exited without result']
                     : List<String>.of(errorMessages),
-                stopwatch.elapsedMicroseconds / 1000.0,
+                kernelDurationMs(stopwatch.elapsed),
               ),
             );
           }
@@ -1344,9 +1348,7 @@ final class KernelIsolateSession implements Session {
       clock.expired.then((String _) {
         if (!completer.isCompleted) {
           isolate?.kill(priority: Isolate.immediate);
-          finish(
-            _IsolateOutcome.timedOut(stopwatch.elapsedMicroseconds / 1000.0),
-          );
+          finish(_IsolateOutcome.timedOut(kernelDurationMs(stopwatch.elapsed)));
         }
       }),
     );

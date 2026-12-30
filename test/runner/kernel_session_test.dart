@@ -200,6 +200,10 @@ Mutant _mutantStub({
 );
 
 void main() {
+  test('kernel timings preserve fractional milliseconds', () {
+    expect(kernelDurationMs(const Duration(microseconds: 1250)), 1.25);
+  });
+
   group('prepareKernelSource', () {
     test('returns code without runtime header unchanged', () {
       const source = 'int add(int a, int b) => a + b;\n';

@@ -64,13 +64,14 @@ Map<AstNode, AstNode> loopStepHelpers(CompilationUnit unit) {
     return null;
   }
 
-  final uses = <AstNode, int>{};
+  final seen = <AstNode>{};
+  final repeated = <AstNode>{};
   final uncertain = <String>{};
   for (final reference in references) {
     if (!functions.containsKey(reference.name)) continue;
     final helper = resolve(reference.name, reference);
     if (helper != null) {
-      uses.update(helper, (n) => n + 1, ifAbsent: () => 1);
+      if (!seen.add(helper)) repeated.add(helper);
     } else {
       uncertain.add(reference.name);
     }
@@ -113,7 +114,10 @@ Map<AstNode, AstNode> loopStepHelpers(CompilationUnit unit) {
       _ => null,
     };
     final helper = helperName == null ? null : resolve(helperName, call);
-    if (helper == null || uncertain.contains(helperName) || uses[helper] != 1) {
+    if (helper == null ||
+        uncertain.contains(helperName) ||
+        !seen.contains(helper) ||
+        repeated.contains(helper)) {
       continue;
     }
     if (_bodyCanChangeStep(loop.body, counter, condition.rightOperand)) {
