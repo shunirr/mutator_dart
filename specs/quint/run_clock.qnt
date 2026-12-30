@@ -54,13 +54,13 @@ module run_clock {
 
   action loadFile = all {
     not(expired),
-    loading,
+    activeFiles + endedFiles < fileCount,
     countLoading' = countLoading,
     loading' = false,
     activeFiles' = activeFiles + 1,
     endedFiles' = endedFiles,
     remaining' = remaining,
-    stallRemaining' = if (countLoading) stallRemaining else stallBudget,
+    stallRemaining' = if (countLoading or not(loading)) stallRemaining else stallBudget,
     loadTicks' = 0,
     budgetAtLoad' = budgetAtLoad,
     expired' = expired,

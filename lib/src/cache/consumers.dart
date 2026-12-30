@@ -107,6 +107,36 @@ Map<String, List<Importer>> importGraph({
     }
   }
 
+  void addConfigurations(
+    String from,
+    CompilationUnit unit,
+    List<ImportBinding> imports,
+    List<ImportBinding> exports,
+    bool mutated,
+  ) {
+    for (final directive in unit.directives.whereType<NamespaceDirective>()) {
+      final reexport = directive is ExportDirective;
+      for (final configuration in directive.configurations) {
+        final uri = configuration.uri.stringValue;
+        if (uri == null) continue;
+        add(
+          from,
+          [
+            for (final binding in reexport ? exports : imports)
+              if (binding.source == directive.uri.stringValue)
+                ImportBinding(
+                  local: binding.local,
+                  imported: binding.imported,
+                  source: uri,
+                ),
+          ],
+          reexport,
+          mutated,
+        );
+      }
+    }
+  }
+
   final mutatedFiles = <String>{};
   final sourcePaths = <String, String>{};
   final sourceByRel = <String, SourceInfo>{};
@@ -116,12 +146,6 @@ Map<String, List<Importer>> importGraph({
     sourcePaths[rel] = entry.key;
     sourceByRel[rel] = entry.value;
   }
-  for (final entry in sourceByRel.entries) {
-    final info = entry.value;
-    add(entry.key, info.imports, false, true);
-    add(entry.key, info.reexports, true, true);
-  }
-
   // Parts share one library namespace with their main file and sibling parts.
   // Link every mutually-visible part pair with wildcard importers.
   final partLinks = <String, Set<String>>{};
@@ -137,18 +161,26 @@ Map<String, List<Importer>> importGraph({
   for (final entry in sourceByRel.entries) {
     final from = entry.key;
     final info = entry.value;
-    for (final uri in _partUris(from, info, sourcePaths[from]!)) {
-      final target = resolve(p.join(root, from), uri);
-      linkParts(from, target);
+    add(from, info.imports, false, true);
+    add(from, info.reexports, true, true);
+    final path = sourcePaths[from]!;
+    final unit = _readUnit(path);
+    if (unit != null) {
+      addConfigurations(from, unit, info.imports, info.reexports, true);
     }
-  }
-  for (final entry in sourceByRel.entries) {
-    final from = entry.key;
-    final info = entry.value;
-    final partOf = _partOfUri(from, info, sourcePaths[from]!);
-    if (partOf == null) continue;
-    final target = resolve(p.join(root, from), partOf);
-    linkParts(from, target);
+    final parts =
+        info.parts ??
+        (unit == null ? _inferredParts(info) : partDirectives(unit));
+    final partOf =
+        info.partOf ??
+        unit?.directives
+            .whereType<PartOfDirective>()
+            .firstOrNull
+            ?.uri
+            ?.stringValue;
+    for (final uri in [...parts, ?partOf]) {
+      linkParts(from, resolve(path, uri));
+    }
   }
   final groups = _partGroups(partLinks);
   for (final group in groups) {
@@ -181,15 +213,22 @@ Map<String, List<Importer>> importGraph({
       continue;
     }
     final path = p.join(root, file);
-    if (!File(path).existsSync()) continue;
-    try {
-      final source = File(path).readAsStringSync();
-      final scan = scanImports(path, source);
-      add(file, scan.imports, false, false);
-      add(file, scan.reexports, true, false);
-    } on Object {
-      // Unparsable: whatever it imports is not followed by name, but it is
-      // still reached through deps.
+    final unit = _readUnit(path);
+    if (unit != null) {
+      final imports = importBindings(unit);
+      final exports = exportBindings(unit);
+      add(file, imports, false, false);
+      add(file, exports, true, false);
+      addConfigurations(file, unit, imports, exports, false);
+      add(
+        file,
+        [
+          for (final uri in partDirectives(unit))
+            ImportBinding(local: '*', imported: '*', source: uri),
+        ],
+        false,
+        false,
+      );
     }
   }
 
@@ -217,54 +256,27 @@ List<List<String>> _partGroups(Map<String, Set<String>> links) {
   return groups;
 }
 
-List<String> _partUris(String rel, SourceInfo info, String absPath) {
-  final explicit = info.parts;
-  if (explicit != null) return explicit;
-  final directiveSources = <String>{
-    for (final binding in info.imports) binding.source,
-    for (final binding in info.reexports) binding.source,
-  };
-  final inferred = <String>[
-    for (final load in info.loads ?? const <String>[])
-      if (!directiveSources.contains(load)) load,
-  ];
-  if (inferred.isNotEmpty) return inferred;
-  final file = File(absPath);
+CompilationUnit? _readUnit(String path) {
   try {
-    final parsed = parseString(
-      content: file.readAsStringSync(),
-      path: absPath,
+    return parseString(
+      content: File(path).readAsStringSync(),
+      path: path,
       throwIfDiagnostics: false,
-    );
-    return <String>[
-      for (final directive in parsed.unit.directives.whereType<PartDirective>())
-        directive.uri.stringValue ?? directive.uri.toSource(),
-    ];
-  } on Object {
-    return const <String>[];
+    ).unit;
+  } on FileSystemException {
+    return null;
   }
 }
 
-String? _partOfUri(String rel, SourceInfo info, String absPath) {
-  if (info.partOf != null) return info.partOf;
-  final file = File(absPath);
-  try {
-    final parsed = parseString(
-      content: file.readAsStringSync(),
-      path: absPath,
-      throwIfDiagnostics: false,
-    );
-    for (final directive
-        in parsed.unit.directives.whereType<PartOfDirective>()) {
-      final uri = directive.uri;
-      if (uri != null) {
-        return uri.stringValue ?? uri.toSource();
-      }
-    }
-  } on Object {
-    return null;
-  }
-  return null;
+// Without a source file, retain conservative links for unclassified loads.
+List<String> _inferredParts(SourceInfo info) {
+  final known = {
+    for (final binding in [...info.imports, ...info.reexports]) binding.source,
+  };
+  return [
+    for (final uri in info.loads ?? const <String>[])
+      if (!known.contains(uri)) uri,
+  ];
 }
 
 /// Follows `seeds` (file, declared name) through the code that reads them.

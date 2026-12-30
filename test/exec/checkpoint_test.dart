@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:kiri_check/kiri_check.dart';
@@ -132,6 +133,87 @@ void main() {
   });
 
   group('JsonlCheckpoint', () {
+    test('interleaved saves and finishes preserve other namespaces', () {
+      final dir = Directory.systemTemp.createTempSync();
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final path = '${dir.path}/resume';
+      final job = _classified().jobs.single;
+      final a = JsonlCheckpoint(path, 'a');
+      final b = JsonlCheckpoint(path, 'b');
+      bool saved(String namespace) {
+        final plan = _classified();
+        final store = JsonlCheckpoint(path, namespace);
+        try {
+          return store
+              .restore(plan.jobs, plan.tally, killMatrix: false)
+              .isEmpty;
+        } finally {
+          store.close();
+        }
+      }
+
+      a.save(job, _runOutcome(0, 0));
+      b.save(job, _runOutcome(1, 0));
+      expect(saved('a'), isTrue);
+      a.finish();
+      expect(saved('b'), isTrue);
+      b.save(job, _runOutcome(1, 0));
+      expect(saved('a'), isFalse);
+      b.finish();
+      expect(saved('b'), isFalse);
+      a.close();
+      b.close();
+    });
+
+    test('a changed external stamp invalidates saved resume verdicts', () {
+      final dir = Directory.systemTemp.createTempSync();
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final path = '${dir.path}/resume';
+      String inputs(String stamp) =>
+          checkpointInputs(['same'], externalStamp: stamp);
+      final first = JsonlCheckpoint(path, inputs('old'));
+      first.save(_classified().jobs.single, _runOutcome(0, 0));
+      first.close();
+      for (final stamp in ['old', 'new']) {
+        final plan = _classified();
+        final store = JsonlCheckpoint(path, inputs(stamp));
+        expect(
+          store.restore(plan.jobs, plan.tally, killMatrix: false),
+          hasLength(stamp == 'new' ? 1 : 0),
+        );
+        store.close();
+      }
+    });
+
+    test('reruns only the job with a malformed outcome', () {
+      final dir = Directory.systemTemp.createTempSync();
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File('${dir.path}/resume');
+      final plan = _classifiedMany(2);
+      final store = JsonlCheckpoint(file.path, 'a');
+      for (final job in plan.jobs) {
+        store.save(job, _runOutcome(0, job.index));
+      }
+      store.close();
+      final lines = file.readAsLinesSync();
+      final record = jsonDecode(lines.first) as Map<String, Object?>;
+      for (final malformed in [
+        null,
+        <Object?>[],
+        <String, Object?>{},
+        {'status': 'invalid'},
+      ]) {
+        record['outcome'] = malformed;
+        file.writeAsStringSync([jsonEncode(record), lines.last].join('\n'));
+        final restarted = JsonlCheckpoint(file.path, 'a');
+        final resumed = _classifiedMany(2);
+        expect(
+          restarted.restore(resumed.jobs, resumed.tally, killMatrix: false),
+          [resumed.jobs.first],
+        );
+        restarted.close();
+      }
+    });
     test(
       'atomically persists resumable records and promotes only after finish',
       () {

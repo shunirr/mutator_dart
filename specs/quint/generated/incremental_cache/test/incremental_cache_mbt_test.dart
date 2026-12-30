@@ -3,7 +3,7 @@
 // quintVersion: 0.35.1
 // irVersion: 0.2
 // generatorVersion: 0.1.0
-// fingerprint: 3b7a06aeae7e91ab97421a80409aa5a94055e08198d7dd4c019b77c7f726a766
+// fingerprint: 90436652f0136dff884e5f7053464200137a101e9a9e1f8eba5251275f730af9
 import 'dart:io';
 
 import 'package:qntgen_mbt/qntgen_mbt.dart';
@@ -34,6 +34,7 @@ void main() {
         'resume',
         'buildTemporary',
         'publish',
+        'finish',
       },
       requireCoverage: !allowUncovered,
       requireSteps: true,

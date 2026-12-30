@@ -3,7 +3,7 @@
 // quintVersion: 0.35.1
 // irVersion: 0.2
 // generatorVersion: 0.1.0
-// fingerprint: 18eb0d82d524929eca812dfb720a3e857c527088bd3c9057cab659a3ec7a577a
+// fingerprint: 2fe4d0182e38d13b7b88d50a79e74722caa0ec2be9fbdeca4369e7ab869f850b
 // ignore_for_file: dead_code, no_leading_underscores_for_local_identifiers
 
 final budget = BigInt.parse('3');
@@ -202,7 +202,8 @@ final class RunClockMachine {
           ),
         );
       case LoadFile():
-        if (!((!(state.expired) && state.loading))) {
+        if (!((!(state.expired) &&
+            ((state.activeFiles + state.endedFiles) < fileCount)))) {
           return const Rejected();
         }
         return Applied(
@@ -212,7 +213,7 @@ final class RunClockMachine {
             activeFiles: (state.activeFiles + BigInt.one),
             endedFiles: state.endedFiles,
             remaining: state.remaining,
-            stallRemaining: (state.countLoading
+            stallRemaining: ((state.countLoading || !(state.loading))
                 ? state.stallRemaining
                 : stallBudget),
             loadTicks: BigInt.zero,

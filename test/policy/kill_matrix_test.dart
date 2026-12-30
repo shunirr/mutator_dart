@@ -39,6 +39,17 @@ void main() {
       },
     );
 
+    test('an unattributed kill leaves covering tests incomplete', () {
+      final row = killed('m', [], ['t#a']);
+      final analysis = analyzeKillMatrix([row], ['t#a']);
+      expect(hasFullMatrix(row), isFalse);
+      expect(analysis.noKills, isEmpty);
+      expect(
+        analysis.observations!.single.status,
+        TestObservationStatus.incomplete,
+      );
+    });
+
     test('a kill is complete only when recorded as a matrix', () {
       expect(hasFullMatrix(killed('m', const <String>['t#a'])), isTrue);
       expect(

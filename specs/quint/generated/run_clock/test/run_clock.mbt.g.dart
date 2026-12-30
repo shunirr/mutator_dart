@@ -3,7 +3,7 @@
 // quintVersion: 0.35.1
 // irVersion: 0.2
 // generatorVersion: 0.1.0
-// fingerprint: 18eb0d82d524929eca812dfb720a3e857c527088bd3c9057cab659a3ec7a577a
+// fingerprint: 2fe4d0182e38d13b7b88d50a79e74722caa0ec2be9fbdeca4369e7ab869f850b
 import '../lib/run_clock.g.dart';
 
 import 'package:qntgen_mbt/qntgen_mbt.dart' as qnt_mbt;

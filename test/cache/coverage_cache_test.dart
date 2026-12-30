@@ -1593,6 +1593,64 @@ void main() {
       );
     });
 
+    test('editing a selected part recollects tests that load its parent', () {
+      final directory = Directory.systemTemp.createTempSync('part-plan-');
+      addTearDown(() => directory.deleteSync(recursive: true));
+      final root = directory.path;
+      File(p.join(root, 'parent.dart'))
+          .writeAsStringSync("part 'feature.dart'; bool enabled() => feature;");
+      final part = File(p.join(root, 'feature.dart'))
+        ..writeAsStringSync("part of 'parent.dart'; const feature = true;");
+      const module = 'parent_test.dart';
+      const scope = '<top:aaaaaa>';
+      final previous = _snapshot(
+        extra: {
+          'testFiles': {module: 'same'},
+          'index': {
+            '$module#t': {'module': module, 'taskId': 't'},
+          },
+          'deps': {
+            module: ['parent.dart', 'feature.dart'],
+          },
+          'staticByFile': <String, Object?>{},
+          'hits': <String, Object?>{},
+          'scopes': {
+            'feature.dart': {
+              scope: {
+                'hash': 'old',
+                'declares': ['feature'],
+                'pure': true,
+                'initializationHash': 'i1',
+              },
+            },
+          },
+        },
+      );
+      final sources = {
+        part.path: _source(
+          scopes: [
+            _scope(
+              scope,
+              hash: 'new',
+              declares: ['feature'],
+              pure: true,
+              initializationHash: 'i2',
+            ),
+          ],
+        ),
+      };
+      final plan = planDryRun(
+        root: root,
+        previous: previous,
+        valid: true,
+        testFiles: {module: 'same'},
+        sources: sources,
+        resolve: _resolveAgainst(sources),
+      );
+      expect(plan.files, [module]);
+      expect(plan.stale, [module]);
+    });
+
     test('pure top-level edits follow readers without coverage and with covered non-simple scopes', () {
       CliSnapshot tableSnapshot({
         List<MutantResult> results = const <MutantResult>[],
