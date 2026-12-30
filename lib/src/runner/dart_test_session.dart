@@ -55,6 +55,8 @@ final class ParsedTestOutcome {
       Object.hash(id, suitePath, failed, durationMs, Object.hashAll(messages));
 }
 
+const _batchTeardownMarker = '__mutator_batch_teardown_complete__';
+
 /// Incremental NDJSON parser for `dart test -r json` and `flutter test --machine`.
 // mutator-critical
 final class DartTestJsonParser {
@@ -75,6 +77,8 @@ final class DartTestJsonParser {
   final Map<int, _ActiveTest> _tests = <int, _ActiveTest>{};
   final Map<int, int> _suiteExpectedTests = <int, int>{};
   final Map<int, int> _suiteCompletedTests = <int, int>{};
+  final Set<int> _batchTeardowns = {};
+  final Set<String> _completedBatches = {};
   final Set<int> _finishedSuites = <int>{};
 
   final List<ParsedTestOutcome> outcomes = <ParsedTestOutcome>[];
@@ -303,6 +307,11 @@ final class DartTestJsonParser {
 
   void _handlePrint(Map<String, Object?> event) {
     final message = event['message'];
+    if (message == _batchTeardownMarker) {
+      final id = (event['testID'] as num?)?.toInt();
+      if (id != null) _batchTeardowns.add(id);
+      return;
+    }
     if (message is! String || !message.startsWith(mutatorCoverageMarker)) {
       return;
     }
@@ -365,6 +374,12 @@ final class DartTestJsonParser {
       return;
     }
 
+    if (_batchTeardowns.remove(testId) &&
+        result == 'success' &&
+        !skipped &&
+        (hidden || active.isScaffold)) {
+      _completedBatches.add(suitePath);
+    }
     if (hidden || active.isScaffold) {
       if (result != 'success') {
         final msg = active.errors.isEmpty
@@ -601,6 +616,7 @@ String generateFlutterBatchTestSource({
   return '''
 $imports
 void main() {
+  tearDownAll(() => print('$_batchTeardownMarker'));
   group(${_dartString('__mutator_batch:$mutantKey')}, () {
     setUp(() {
       _mutator_rt.resetMutatorState(
@@ -1051,12 +1067,7 @@ final class DartTestSession implements Session {
       }
 
       final stopwatch = Stopwatch()..start();
-      final finished = <String>{};
       final parser = DartTestJsonParser(
-        onSuiteFinished: (path) {
-          final key = suiteToKey[path];
-          if (key != null) finished.add(key);
-        },
         normalizeSuitePath: _normalizeSuitePath,
       );
       final command = buildTestCommand(
@@ -1106,6 +1117,10 @@ final class DartTestSession implements Session {
           (outcomesByKey[key] ??= <ParsedTestOutcome>[]).add(outcome);
         }
       }
+      // Ordinary test counts do not include nested suite teardown.
+      final finished = {
+        for (final path in parser._completedBatches) ?suiteToKey[path],
+      };
       final keysWithFileErrors = {
         for (final error in parser.fileErrors) ?suiteToKey[error.file],
       };

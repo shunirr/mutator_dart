@@ -147,7 +147,7 @@ String? _weakProbe(
         mutant.range.start == node.operator.offset &&
         mutant.range.end == node.operator.end;
     if (!whole && !operator) continue;
-    if (_isExcludedWeakMultiplication(mutant, node)) continue;
+    if (_mayChangeNumericType(mutant, node)) continue;
     weakKeys.add(mutant.key);
     pairs.add('${indexOf[mutant.key]}, (${mutated(mutant)})');
   }
@@ -161,10 +161,10 @@ const Set<String> _weakMutators = <String>{
   'EqualityOperator',
 };
 
-bool _isExcludedWeakMultiplication(Mutant mutant, Expression node) =>
+bool _mayChangeNumericType(Mutant mutant, Expression node) =>
     mutant.mutator == 'ArithmeticOperator' &&
     node is BinaryExpression &&
-    node.operator.lexeme == '*';
+    const {'*', '/', '~/'}.contains(node.operator.lexeme);
 
 // The parser does not resolve operators. Only admit combinations implemented
 // by the primitive receiver itself, so extension operators cannot run here.

@@ -40,6 +40,17 @@ void main() {
       });
     }
 
+    test('keeps type-changing division mutants for strong execution', () {
+      for (final expression in ['4 ~/ 2', '2 / 1', '2 * 1']) {
+        final result = instrument(
+          'weak.dart',
+          'num f() => $expression;',
+          InstrumentOptions(enabledMutators: ['ArithmeticOperator']),
+        );
+        expect(result.mutants.single.weak, isNot(isTrue), reason: expression);
+      }
+    });
+
     test('does not probe impure expression operands', () {
       final result = instrument(
         'weak.dart',

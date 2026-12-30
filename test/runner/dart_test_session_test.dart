@@ -573,6 +573,14 @@ name = '__mutator_batch:first suite_0 x' if batch else 'x'
 emit(type='testStart', test={'id': 2, 'suiteID': 1, 'name': name})
 emit(type='testDone', testID=2, result='failure' if batch else 'success')
 if batch:
+    emit(type='testStart', test={'id': 3, 'suiteID': 1, 'name': '(tearDownAll)'})
+    emit(type='print', testID=3, message='__mutator_batch_teardown_complete__')
+    emit(type='testDone', testID=3, result='success', hidden=True)
+    emit(type='suite', suite={'id': 2, 'path': 'test/.mutator_batch/batch_1_test.dart'})
+    emit(type='group', group={'suiteID': 2, 'testCount': 1})
+    emit(type='testStart', test={'id': 4, 'suiteID': 2, 'name': '__mutator_batch:second suite_0 x'})
+    emit(type='testDone', testID=4, result='success')
+    emit(type='testStart', test={'id': 5, 'suiteID': 2, 'name': '(tearDownAll)'})
     time.sleep(30)
 ''');
         expect(Process.runSync('chmod', ['+x', runner.path]).exitCode, 0);
