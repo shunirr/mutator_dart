@@ -18,6 +18,7 @@ import '../core/paths.dart';
 import '../core/runner_contract.dart';
 import '../core/types.dart';
 import '../exec/run_clock.dart';
+import '../impact/local_imports.dart';
 import 'process_guard.dart';
 import 'runtime_package.dart';
 import 'shadow_workspace.dart';
@@ -570,6 +571,8 @@ String? buildNameFilterPattern(
   return '^(?:${escaped.join('|')})\$';
 }
 
+String _dartString(String value) => jsonEncode(value).replaceAll(r'$', r'\$');
+
 /// Generates a single-invocation Flutter batch test file under
 /// `test/.mutator_batch/` running each mutant's covering suites inside isolated
 /// `group('__mutator_batch:<key>', ...)` blocks.
@@ -586,20 +589,22 @@ String generateFlutterBatchTestSource({
     ..writeln("import 'package:_mutator_runtime/runtime.dart' as _mutator_rt;")
     ..writeln("import '$testImport';");
   for (var i = 0; i < suiteImports.length; i++) {
-    imports.writeln("import '${suiteImports[i]}' as _suite_$i;");
+    imports.writeln(
+      "import '${dartImportPath(suiteImports[i])}' as _suite_$i;",
+    );
   }
   final calls = StringBuffer();
   for (var i = 0; i < suiteImports.length; i++) {
-    calls.writeln('      _suite_$i.main();');
+    calls.writeln("      group('suite_$i', _suite_$i.main);");
   }
   final limitArg = hitLimit == null ? '' : ', hitLimit: $hitLimit';
   return '''
 $imports
 void main() {
-  group('__mutator_batch:$mutantKey', () {
+  group(${_dartString('__mutator_batch:$mutantKey')}, () {
     setUp(() {
       _mutator_rt.resetMutatorState(
-        active: ${jsonEncode(mutantKey)},
+        active: ${_dartString(mutantKey)},
         collect: false$limitArg,
       );
     });
@@ -622,6 +627,7 @@ final class DartTestSession implements Session {
     required this.earlyExit,
     required this.killMatrix,
     required this.flutterBatch,
+    required this.isFlutter,
     required this.dartExecutable,
     required this.flutterExecutable,
     required this.mutatorDir,
@@ -634,11 +640,15 @@ final class DartTestSession implements Session {
   final bool earlyExit;
   final bool killMatrix;
   final bool flutterBatch;
+  final bool isFlutter;
   final String? dartExecutable;
   final String? flutterExecutable;
   final String mutatorDir;
   final void Function()? stopProcessRecording;
 
+  final _entryForSuite = <String, String>{};
+  final _suiteForEntry = <String, String>{};
+  Directory? _entryDir;
   final Set<GuardedProcess> _activeProcesses = <GuardedProcess>{};
   final Map<String, TestLocation> _testIndex = <String, TestLocation>{};
   final Map<String, List<String>> _knownTestsBySuite = <String, List<String>>{};
@@ -655,6 +665,7 @@ final class DartTestSession implements Session {
     bool earlyExit = true,
     bool killMatrix = false,
     bool flutterBatch = false,
+    bool? isFlutter,
     String? dartExecutable,
     String? flutterExecutable,
     String? runId,
@@ -686,6 +697,7 @@ final class DartTestSession implements Session {
       earlyExit: killMatrix ? false : earlyExit,
       killMatrix: killMatrix,
       flutterBatch: flutterBatch,
+      isFlutter: isFlutter ?? layout.isFlutter,
       dartExecutable: dartExecutable,
       flutterExecutable: resolvedFlutterExe,
       mutatorDir: mutatorDir,
@@ -756,6 +768,11 @@ final class DartTestSession implements Session {
     }
 
     final pkgRoot = workspace.layout.packageRoot;
+    final imports = LocalImports(
+      pkgRoot,
+      targetFiles,
+      configPath: workspace.layout.packageConfigPath,
+    );
     final fingerprints = <String, String>{};
     final deps = <String, List<String>>{};
     for (final relSuite in targetFiles) {
@@ -765,14 +782,14 @@ final class DartTestSession implements Session {
       if (File(absPath).existsSync()) {
         final content = File(absPath).readAsStringSync();
         fingerprints[relSuite] = hash(content);
-        deps[relSuite] = _scanLocalDeps(pkgRoot, absPath, content);
+        deps[relSuite] = _scanLocalDeps(imports, relSuite, content);
       }
     }
 
     final parser = DartTestJsonParser(normalizeSuitePath: _normalizeSuitePath);
     final command = buildTestCommand(
-      isFlutter: workspace.layout.isFlutter,
-      suiteArgs: targetFiles,
+      isFlutter: isFlutter,
+      suiteArgs: targetFiles.map(_runnerEntry).toList(),
       dartExecutable: dartExecutable,
       flutterExecutable: flutterExecutable,
       concurrency: _effectiveConcurrency(targetFiles.length),
@@ -856,7 +873,10 @@ final class DartTestSession implements Session {
       onSuiteFinished: (String suitePath) => clock.finished(suitePath),
       onTestDone: (ParsedTestOutcome outcome) {
         clock.progress();
-        if (outcome.failed && effectiveEarlyExit && !earlyExited) {
+        if (outcome.failed &&
+            effectiveEarlyExit &&
+            !earlyExited &&
+            (options.isStatic || testIds.contains(outcome.id))) {
           earlyExited = true;
           proc.killTree();
         }
@@ -873,13 +893,13 @@ final class DartTestSession implements Session {
     );
 
     final command = buildTestCommand(
-      isFlutter: workspace.layout.isFlutter,
-      suiteArgs: suiteArgs,
+      isFlutter: isFlutter,
+      suiteArgs: suiteArgs.map(_runnerEntry).toList(),
       dartExecutable: dartExecutable,
       flutterExecutable: flutterExecutable,
       concurrency: _effectiveConcurrency(suiteArgs.length),
       nameFilter: nameFilter,
-      earlyExit: effectiveEarlyExit,
+      earlyExit: effectiveEarlyExit && options.isStatic,
     );
     final env = buildTestEnvironment(
       activeKey: key,
@@ -900,7 +920,9 @@ final class DartTestSession implements Session {
     final stdoutDone = proc.process.stdout
         .transform(const Utf8Decoder(allowMalformed: true))
         .transform(const LineSplitter())
-        .listen(parser.feedLine)
+        .listen((line) {
+          if (!earlyExited) parser.feedLine(line);
+        })
         .asFuture<void>();
     final stderrDone = proc.process.stderr
         .transform(const Utf8Decoder(allowMalformed: true))
@@ -981,12 +1003,14 @@ final class DartTestSession implements Session {
 
     try {
       final batchFiles = <String>[];
+      final suitesByKey = <String, List<String>>{};
       final suiteToKey = <String, String>{};
       var idx = 0;
 
       for (final entry in mutantTests.entries) {
         final key = entry.key;
         final suites = _suitesForTests(entry.value, isStatic: options.isStatic);
+        suitesByKey[key] = suites;
         if (suites.isEmpty) {
           continue;
         }
@@ -995,27 +1019,20 @@ final class DartTestSession implements Session {
           workspace.shadowPackageDir,
           batchRel.replaceAll('/', Platform.pathSeparator),
         );
-        final imports = <String>[
-          for (final suite in suites)
-            p.posix.relative(
-              suite.endsWith('_test.dart') &&
-                      File(
-                        p.join(
-                          workspace.shadowPackageDir,
-                          '${suite.substring(0, suite.length - '_test.dart'.length)}.orig.dart',
-                        ),
-                      ).existsSync()
-                  ? '${suite.substring(0, suite.length - '_test.dart'.length)}.orig.dart'
-                  : suite,
-              from: 'test/.mutator_batch',
-            ),
-        ];
+        final imports = suites.map((suite) {
+          final original = p.posix.setExtension(suite, '.orig.dart');
+          final target =
+              File(p.join(workspace.shadowPackageDir, original)).existsSync()
+              ? original
+              : suite;
+          return p.posix.relative(target, from: 'test/.mutator_batch');
+        }).toList();
         File(batchAbs).writeAsStringSync(
           generateFlutterBatchTestSource(
             mutantKey: key,
             suiteImports: imports,
             hitLimit: options.hitLimit,
-            isFlutter: workspace.layout.isFlutter,
+            isFlutter: isFlutter,
           ),
         );
         batchFiles.add(batchRel);
@@ -1034,11 +1051,16 @@ final class DartTestSession implements Session {
       }
 
       final stopwatch = Stopwatch()..start();
+      final finished = <String>{};
       final parser = DartTestJsonParser(
+        onSuiteFinished: (path) {
+          final key = suiteToKey[path];
+          if (key != null) finished.add(key);
+        },
         normalizeSuitePath: _normalizeSuitePath,
       );
       final command = buildTestCommand(
-        isFlutter: workspace.layout.isFlutter,
+        isFlutter: isFlutter,
         suiteArgs: batchFiles,
         dartExecutable: dartExecutable,
         flutterExecutable: flutterExecutable,
@@ -1076,18 +1098,6 @@ final class DartTestSession implements Session {
       stopwatch.stop();
       final totalMs = stopwatch.elapsedMicroseconds / 1000.0;
 
-      if (timedOut) {
-        return <String, MutantRunResult>{
-          for (final key in mutantTests.keys)
-            key: MutantRunResult(
-              status: MutantStatus.timeout,
-              killedBy: const <String>[],
-              durationMs: totalMs,
-              timeoutCause: TimeoutCause.time,
-            ),
-        };
-      }
-
       final results = <String, MutantRunResult>{};
       final outcomesByKey = <String, List<ParsedTestOutcome>>{};
       for (final outcome in parser.outcomes) {
@@ -1096,18 +1106,18 @@ final class DartTestSession implements Session {
           (outcomesByKey[key] ??= <ParsedTestOutcome>[]).add(outcome);
         }
       }
-      final fileErrorsByKey = <String, List<FileErrorReport>>{};
-      for (final error in parser.fileErrors) {
-        final key = suiteToKey[error.file];
-        if (key != null) {
-          (fileErrorsByKey[key] ??= <FileErrorReport>[]).add(error);
-        }
-      }
+      final keysWithFileErrors = {
+        for (final error in parser.fileErrors) ?suiteToKey[error.file],
+      };
 
       for (final entry in mutantTests.entries) {
         final key = entry.key;
+        if ((timedOut && !finished.contains(key)) ||
+            keysWithFileErrors.contains(key)) {
+          results[key] = await runMutant(key, entry.value, options);
+          continue;
+        }
         final tests = outcomesByKey[key] ?? const <ParsedTestOutcome>[];
-        final fileErrors = fileErrorsByKey[key] ?? const <FileErrorReport>[];
         final prefix = '__mutator_batch:$key ';
         final selected = <String>{};
         final reports = <RunTestReport>[];
@@ -1116,8 +1126,13 @@ final class DartTestSession implements Session {
           final stripped = rawName.startsWith(prefix)
               ? rawName.substring(prefix.length)
               : rawName;
-          final normalizedId = '${t.suitePath}#$stripped';
-          selected.add(normalizedId);
+          final marker = RegExp(r'^suite_(\d+) ').firstMatch(stripped);
+          if (marker == null) continue;
+          final suite = suitesByKey[key]![int.parse(marker[1]!)];
+          final normalizedId = '$suite#${stripped.substring(marker.end)}';
+          if (options.isStatic || entry.value.contains(normalizedId)) {
+            selected.add(normalizedId);
+          }
           reports.add(
             RunTestReport(
               id: normalizedId,
@@ -1127,9 +1142,9 @@ final class DartTestSession implements Session {
           );
         }
         final extraErrors = <String>[
-          if (exitCode != 0 &&
+          if (!timedOut &&
+              exitCode != 0 &&
               tests.isEmpty &&
-              fileErrors.isEmpty &&
               parser.doneSuccess == null)
             _formatProcessFailure(
               exitCode,
@@ -1139,7 +1154,7 @@ final class DartTestSession implements Session {
         ];
         final report = RunReport(
           tests: reports,
-          fileErrors: fileErrors,
+          fileErrors: const [],
           runErrors: <String>[...parser.unhandledErrors, ...extraErrors],
           selected: selected,
         );
@@ -1228,7 +1243,36 @@ final class DartTestSession implements Session {
     return suites.toList()..sort();
   }
 
+  String _runnerEntry(String suite) {
+    if (!suite.contains("'") && !suite.contains(r'$')) return suite;
+    // package:test interpolates the entry URI in its generated bootstrap.
+    return _entryForSuite.putIfAbsent(suite, () {
+      final root = workspace.shadowPackageDir;
+      final dir = _entryDir ??= Directory(p.join(root, 'test'))
+          .createTempSync('.mutator_entries_');
+      final entry = File(
+        p.join(dir.path, 'suite_${_suiteForEntry.length}_test.dart'),
+      );
+      final target = relativePath(dir.path, p.join(root, suite));
+      entry.writeAsStringSync(
+        "import '${dartImportPath(target)}' as suite;\n"
+        'Future<void> main() async {\n'
+        '  final dynamic entry = suite.main;\n'
+        '  await (entry is Function(List<String>) ? entry(<String>[]) : entry());\n'
+        '}\n',
+      );
+      final rel = relativePath(root, entry.path);
+      _suiteForEntry[rel] = suite;
+      return rel;
+    });
+  }
+
   String _normalizeSuitePath(String rawPath) {
+    final rel = _relativeSuitePath(rawPath);
+    return _suiteForEntry[rel] ?? rel;
+  }
+
+  String _relativeSuitePath(String rawPath) {
     if (rawPath.isEmpty) {
       return '';
     }
@@ -1246,21 +1290,23 @@ final class DartTestSession implements Session {
 }
 
 List<String> _scanLocalDeps(
-  String packageRoot,
-  String testAbsPath,
+  LocalImports imports,
+  String suite,
   String content,
 ) {
-  final scan = scanImports(testAbsPath, content);
   final deps = <String>{};
-  for (final uri in scan.loads) {
-    if (uri.startsWith('dart:') || uri.startsWith('package:')) {
-      continue;
-    }
-    final resolved = p.normalize(p.join(p.dirname(testAbsPath), uri));
-    if (File(resolved).existsSync()) {
-      deps.add(relativePath(packageRoot, resolved));
+  void visit(String file, String source) {
+    for (final uri in scanImports(file, source).loads) {
+      final rel = imports.resolve(file, uri);
+      if (rel == null || rel == suite || deps.contains(rel)) continue;
+      final target = File(p.join(imports.root, rel));
+      if (!target.existsSync()) continue;
+      deps.add(rel);
+      visit(rel, target.readAsStringSync());
     }
   }
+
+  visit(suite, content);
   return deps.toList()..sort();
 }
 

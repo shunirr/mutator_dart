@@ -113,26 +113,27 @@ List<String> _changedFiles(
   final tracked = _runGit(root, <String>[
     'diff',
     '--name-only',
+    '-z',
     '--relative',
     '-M',
     base,
     '--',
     '.',
-  ], environment: environment).split('\n');
+  ], environment: environment).split('\x00');
   final others = untracked
       ? _runGit(root, <String>[
           'ls-files',
+          '-z',
           '--others',
           '--exclude-standard',
           '--',
           '.',
-        ], environment: environment).split('\n')
+        ], environment: environment).split('\x00')
       : const <String>[];
   final seen = <String>{};
   for (final file in <String>[...tracked, ...others]) {
-    final trimmed = file.trim();
-    if (trimmed.isNotEmpty) {
-      seen.add(trimmed);
+    if (file.isNotEmpty) {
+      seen.add(file);
     }
   }
   return seen.toList();

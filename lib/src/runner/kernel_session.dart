@@ -481,6 +481,8 @@ Future<void> _runFile(
 String rewritePackageConfigForShadow(
   String originalConfigJson, {
   required String rootDir,
+  Uri? configUri,
+  String? packageName,
 }) {
   final Object? decoded;
   try {
@@ -501,7 +503,8 @@ String rewritePackageConfigForShadow(
     );
   }
   final rootPath = p.normalize(p.absolute(rootDir));
-  final configBaseUri = Uri.directory(p.join(rootPath, '.dart_tool'));
+  final configBaseUri =
+      configUri ?? Uri.directory(p.join(rootPath, '.dart_tool'));
   final rewritten = <Map<String, Object?>>[];
   for (final entry in packages) {
     if (entry is! Map) {
@@ -514,7 +517,9 @@ String rewritePackageConfigForShadow(
     if (rawRootUri is String) {
       final resolved = configBaseUri.resolve(rawRootUri);
       final resolvedPath = p.normalize(resolved.toFilePath());
-      if (resolvedPath == rootPath) {
+      if (packageName == null
+          ? resolvedPath == rootPath
+          : package['name'] == packageName) {
         package['rootUri'] = '../';
       } else if (!rawRootUri.startsWith('file://')) {
         package['rootUri'] = resolved.toString();
@@ -815,6 +820,8 @@ final class KernelIsolateSession implements Session {
       _writeRuntimePackage();
       final shadowConfig = rewritePackageConfigForShadow(
         configFile.readAsStringSync(),
+        configUri: configFile.uri,
+        packageName: layout.packageName,
         rootDir: _rootDir,
       );
       File(p.join(_shadowDir.path, '.dart_tool', 'package_config.json'))
@@ -909,7 +916,7 @@ final class KernelIsolateSession implements Session {
         files: targets.length,
       ),
     );
-    final outcome = await _runIsolate(config, clock);
+    final outcome = await _runSuites(config, clock, targets);
     if (outcome.timedOut) {
       throw const RunnerSetupError('kernel dry run timed out');
     }
@@ -968,7 +975,11 @@ final class KernelIsolateSession implements Session {
         files: testIds.isEmpty ? 1 : testIds.length,
       ),
     );
-    final outcome = await _runIsolate(config, clock);
+    final outcome = await _runSuites(
+      config,
+      clock,
+      testIds.map(testFileOf).toSet(),
+    );
     return kernelMutantResult(
       payload: outcome.result,
       errors: outcome.errors,
@@ -1216,6 +1227,44 @@ final class KernelIsolateSession implements Session {
     ];
   }
 
+  Future<_IsolateOutcome> _runSuites(
+    Map<String, Object?> config,
+    RunClock clock,
+    Iterable<String> files,
+  ) async {
+    final lists = <String, List<Object?>>{};
+    final maps = <String, Map<String, Object?>>{};
+    final watch = Stopwatch()..start();
+    try {
+      for (final file in files) {
+        final outcome = await _runIsolate({
+          ...config,
+          'files': [file],
+        }, clock);
+        final payload = outcome.result;
+        if (payload == null) {
+          final elapsed = watch.elapsedMicroseconds / 1000;
+          return outcome.timedOut
+              ? _IsolateOutcome.timedOut(elapsed)
+              : _IsolateOutcome.error(outcome.errors, elapsed);
+        }
+        for (final entry in payload.entries) {
+          final value = entry.value;
+          if (value is List) (lists[entry.key] ??= []).addAll(value);
+          if (value is Map) {
+            (maps[entry.key] ??= {}).addAll(Map<String, Object?>.from(value));
+          }
+        }
+      }
+      return _IsolateOutcome.result({
+        ...lists,
+        ...maps,
+      }, watch.elapsedMicroseconds / 1000);
+    } finally {
+      clock.stop();
+    }
+  }
+
   Future<_IsolateOutcome> _runIsolate(
     Map<String, Object?> config,
     RunClock clock,
@@ -1246,7 +1295,6 @@ final class KernelIsolateSession implements Session {
           return;
         }
         if (map['event'] == 'result') {
-          clock.stop();
           finish(
             _IsolateOutcome.result(map, stopwatch.elapsedMicroseconds / 1000.0),
           );
@@ -1266,7 +1314,6 @@ final class KernelIsolateSession implements Session {
       exitPort.listen((Object? _) {
         Timer(const Duration(milliseconds: 5), () {
           if (!completer.isCompleted) {
-            clock.stop();
             finish(
               _IsolateOutcome.error(
                 errorMessages.isEmpty
@@ -1290,7 +1337,6 @@ final class KernelIsolateSession implements Session {
         errorsAreFatal: true,
       );
     } on Object catch (error) {
-      clock.stop();
       await _disposePorts(subscriptions, receive, errorPort, exitPort);
       throw RunnerSetupError('failed to spawn kernel isolate: $error');
     }
@@ -1305,7 +1351,7 @@ final class KernelIsolateSession implements Session {
       }),
     );
     final outcome = await completer.future;
-    clock.stop();
+
     isolate.kill(priority: Isolate.immediate);
     await _disposePorts(subscriptions, receive, errorPort, exitPort);
     return outcome;

@@ -1104,6 +1104,21 @@ void main() {
       );
     });
 
+    test('annotation properties and messages round trip independently', () {
+      const path = 'test/a,: %0A\r\n_test.dart';
+      final output = formatAnnotations(
+        report([]),
+        '/p',
+        extras: const ReportExtras(uncollectedTests: [path]),
+      );
+      final match = RegExp(
+        r'^::warning file=([^,:]+),title=Test file not collected::(.*)$',
+      ).firstMatch(output)!;
+      expect(Uri.decodeComponent(match[1]!), path);
+      expect(Uri.decodeComponent(match[2]!), uncollectedMessage(path));
+      expect(match[2], contains('a,:'));
+    });
+
     test('annotates child-process gaps and prefixes warnings', () {
       final r = report(
         <ReportEntry>[entry(0, MutantStatus.survived, line: 2)],

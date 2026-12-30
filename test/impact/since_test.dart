@@ -105,6 +105,15 @@ void main() {
       );
 
   group('changesSince and diffTouched', () {
+    test('preserves untracked unicode and whitespace paths', () {
+      final root = initRepo({'README': 'fixture'});
+      const paths = ['test/日本語_test.dart', ' leading.dart', 'trailing.dart '];
+      for (final path in paths) {
+        write(root, path, 'void main() {}');
+      }
+      expect(changesSince(root, 'HEAD').lines.keys, unorderedEquals(paths));
+    });
+
     test('collects edits, renames, deletions, and untracked files', () {
       final root = initRepo(<String, String>{
         'lib/a.dart': 'int a() => 1;\nint b() => 2;\n',
@@ -279,6 +288,25 @@ void main() {
   });
 
   group('skippedTests', () {
+    test('detects skipped prefixed and unprefixed widget tests', () {
+      const source = """import 'package:flutter_test/flutter_test.dart' as ft;
+void main() {
+  ft.testWidgets('disabled', (_) {}, skip: true);
+  testWidgets('also disabled', (_) {}, skip: true);
+  ft.testWidgets('enabled', (_) {}, skip: false);
+  other.test('unrelated', () {}, skip: true);
+}""";
+      expect(
+        skippedTests('test/widget_test.dart', source, [
+          3,
+          4,
+          5,
+          6,
+        ]).map((s) => s.line),
+        [3, 4],
+      );
+    });
+
     test('detects skip: in Dart test(...) and group(...) calls', () {
       const source = '''
 import 'package:test/test.dart';

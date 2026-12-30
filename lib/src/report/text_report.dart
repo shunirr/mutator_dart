@@ -465,6 +465,11 @@ void _killMatrixSection(List<String> lines, KillMatrixAnalysis k) {
   );
 }
 
+String _commandData(String text) =>
+    text.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
+String _commandProperty(String text) =>
+    _commandData(text).replaceAll(',', '%2C').replaceAll(':', '%3A');
+
 /// GitHub Actions workflow commands for undetected mutants, titled by gap
 /// (errors in critical regions). Unreached code is annotated only with
 /// `--since` (critical ones always).
@@ -474,12 +479,12 @@ String formatAnnotations(Report report, String root, {ReportExtras? extras}) {
   final out = <String>[];
   for (final file in extras?.uncollectedTests ?? const <String>[]) {
     out.add(
-      '::warning file=$file,title=Test file not collected::${uncollectedMessage(file)}',
+      '::warning file=${_commandProperty(file)},title=Test file not collected::${_commandData(uncollectedMessage(file))}',
     );
   }
   for (final s in extras?.skippedTests ?? const <SkippedTest>[]) {
     out.add(
-      '::warning file=${s.file},line=${s.line},title=Skipped test::${skippedMessage(s)}',
+      '::warning file=${_commandProperty(s.file)},line=${s.line},title=Skipped test::${_commandData(skippedMessage(s))}',
     );
   }
   for (final e in reported(report)) {
@@ -505,7 +510,7 @@ String formatAnnotations(Report report, String root, {ReportExtras? extras}) {
     final level = isCritical ? 'error' : 'warning';
     final title = _gapTitle(gap, critical: isCritical);
     out.add(
-      '::$level file=${relativePath(root, e.mutant.file)},line=${start.line},col=${start.column + 1},endLine=${end.line},endColumn=${end.column + 1},title=$title::$message',
+      '::$level file=${_commandProperty(relativePath(root, e.mutant.file))},line=${start.line},col=${start.column + 1},endLine=${end.line},endColumn=${end.column + 1},title=${_commandProperty(title)}::${_commandData(message)}',
     );
   }
   return out.join('\n');
