@@ -26,6 +26,7 @@ import 'package:mutator_dart/src/policy/config.dart' show ConfigError;
 import 'package:mutator_dart/src/policy/kill_matrix.dart'
     show MatrixRow, analyzeKillMatrix;
 import 'package:mutator_dart/src/policy/options.dart' show parseSelectCli;
+import 'package:mutator_dart/src/runner/dart_test_session.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -2522,6 +2523,81 @@ int g(int y) {
             (Picked row) => row.file == 'test/use_test.dart',
           ),
           isTrue,
+        );
+      },
+    );
+
+    test(
+      'warm selection uses transitive helper dependencies recorded by dry run',
+      () async {
+        const suite = 'test/load_test.dart';
+        const helper = 'test/helper_b.dart';
+        final root = makeRepo({
+          'pubspec.yaml': 'name: fixture\nenvironment:\n  sdk: ^3.8.0\ndev_dependencies:\n  test: ^1.25.0\n',
+          'lib/value.dart': 'const initialValue = 1;',
+          'test/helper_a.dart': "export 'helper_b.dart';",
+          helper: "import 'helper_a.dart'; import 'package:fixture/value.dart'; int value = initialValue;",
+          suite: "import 'package:test/test.dart'; import 'helper_a.dart'; void main() => test('load', () => expect(value, 1));",
+          '.gitignore': '.dart_tool/\n.mutator/\npubspec.lock\n',
+        });
+        final get = await Process.run(Platform.resolvedExecutable, [
+          'pub',
+          'get',
+          '--offline',
+        ], workingDirectory: root);
+        expect(get.exitCode, 0, reason: get.stderr.toString());
+        final session = await DartTestSession.create(
+          root: root,
+          sourceFiles: [],
+        );
+        addTearDown(session.close);
+        final dry = await session.dryRun();
+        expect(dry.failed, isEmpty, reason: dry.failures.toString());
+        expect(
+          dry.deps[suite],
+          unorderedEquals(['lib/value.dart', 'test/helper_a.dart', helper]),
+        );
+        writeSnapshotAt(
+          root,
+          results: [],
+          tests: dry.tests,
+          scopes: {},
+          testFiles: {suite: 'fp'},
+          deps: dry.deps,
+          index: {for (final t in dry.tests) t.id: suite},
+        );
+        writeFile(root, helper, 'int value = 2;');
+        final result = await selectTestsSince(root: root, since: 'HEAD');
+        expect(result.changedTests.map((r) => r.file), contains(suite));
+      },
+      skip: (Platform.environment['MUTATOR_ACTIVE'] ?? '').isNotEmpty,
+      timeout: const Timeout(Duration(seconds: 90)),
+    );
+
+    test(
+      'resolves imports between workspace members without pub get',
+      () async {
+        final root = makeRepo({
+          'pubspec.yaml': 'name: root\nworkspace: [packages/a, packages/b]\n',
+          'packages/a/pubspec.yaml': 'name: a\n',
+          'packages/b/pubspec.yaml':
+              'name: b\ndev_dependencies:\n  test: any\n',
+          'packages/b/test/independent_test.dart':
+              "import 'package:test/test.dart'; void main() {}",
+          'packages/b/test/unresolved_test.dart':
+              "import 'package:unknown/entry.dart'; void main() {}",
+          'packages/a/lib/x.dart': 'int x = 1;',
+          'packages/b/test/x_test.dart':
+              "import 'package:a/x.dart'; void main() {}",
+        });
+        writeFile(root, 'packages/a/lib/x.dart', 'int x = 2;');
+        final result = await selectTestsSince(root: root, since: 'HEAD');
+        expect(
+          result.files,
+          unorderedEquals([
+            'packages/b/test/x_test.dart',
+            'packages/b/test/unresolved_test.dart',
+          ]),
         );
       },
     );

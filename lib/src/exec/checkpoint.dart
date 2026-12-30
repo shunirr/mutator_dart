@@ -10,6 +10,10 @@ import '../core/hash.dart';
 import '../core/runner_contract.dart';
 import 'tally.dart';
 
+/// Hashes resume inputs, retaining the existing namespace for built-in runners.
+String checkpointInputs(List<Object?> inputs, {String? externalStamp}) =>
+    hash(jsonEncode([...inputs, ?externalStamp]));
+
 /// Stores completed mutant jobs until their snapshot has been published.
 abstract interface class CheckpointStore {
   List<Job> restore(List<Job> jobs, Tally tally, {required bool killMatrix});
@@ -158,6 +162,11 @@ final class SqliteCheckpoint implements CheckpointStore {
 /// Each update rewrites a sibling temporary file and atomically renames it.
 final class JsonlCheckpoint implements CheckpointStore {
   JsonlCheckpoint(this.path, this.inputs) {
+    _reload();
+  }
+
+  void _reload() {
+    _records.clear();
     final file = File(path);
     if (!file.existsSync()) {
       return;
@@ -189,6 +198,7 @@ final class JsonlCheckpoint implements CheckpointStore {
   @override
   List<Job> restore(List<Job> jobs, Tally tally, {required bool killMatrix}) {
     _ensureOpen();
+    _reload();
     final remaining = <Job>[];
     for (final job in jobs) {
       final id = _jobHash(job);
@@ -197,7 +207,15 @@ final class JsonlCheckpoint implements CheckpointStore {
         remaining.add(job);
         continue;
       }
-      final outcome = MutantRunResult.fromJson(saved.outcome);
+      final MutantRunResult outcome;
+      try {
+        outcome = MutantRunResult.fromJson(
+          saved.outcome as Map<String, Object?>,
+        );
+      } on Object {
+        remaining.add(job);
+        continue;
+      }
       if (killMatrix && outcome.attribution != null) {
         remaining.add(job);
         continue;
@@ -230,9 +248,8 @@ final class JsonlCheckpoint implements CheckpointStore {
       job: id,
       outcome: outcome.toJson(),
     );
-    _records[_recordKey(inputs, id)] = record;
+    _update(() => _records[_recordKey(inputs, id)] = record);
     _promoted.add(id);
-    _flush();
   }
 
   @override
@@ -241,16 +258,31 @@ final class JsonlCheckpoint implements CheckpointStore {
     if (_promoted.isEmpty) {
       return;
     }
-    for (final id in _promoted) {
-      _records.remove(_recordKey(inputs, id));
-    }
+    _update(() {
+      for (final id in _promoted) {
+        _records.remove(_recordKey(inputs, id));
+      }
+    });
     _promoted.clear();
-    _flush();
   }
 
   @override
   void close() {
     _closed = true;
+  }
+
+  void _update(void Function() change) {
+    final lock = File('$path.lock');
+    lock.parent.createSync(recursive: true);
+    final handle = lock.openSync(mode: FileMode.append);
+    try {
+      handle.lockSync(FileLock.blockingExclusive);
+      _reload();
+      change();
+      _flush();
+    } finally {
+      handle.closeSync();
+    }
   }
 
   void _flush() {
@@ -371,12 +403,12 @@ final class _CheckpointRecord {
       _CheckpointRecord(
         inputs: json['inputs']! as String,
         job: json['job']! as String,
-        outcome: json['outcome']! as Map<String, Object?>,
+        outcome: json['outcome'],
       );
 
   final String inputs;
   final String job;
-  final Map<String, Object?> outcome;
+  final Object? outcome;
 
   Map<String, Object?> toJson() => <String, Object?>{
     'inputs': inputs,

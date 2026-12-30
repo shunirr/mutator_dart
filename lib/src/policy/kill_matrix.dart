@@ -281,6 +281,7 @@ bool hasFullMatrix(MatrixRow row) {
   return row.status == MutantStatus.killed &&
       row.matrix &&
       row.attribution == null &&
+      row.killedBy.isNotEmpty &&
       row.killedBy.every((String t) => t.contains('#'));
 }
 

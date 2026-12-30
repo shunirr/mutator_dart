@@ -23,6 +23,34 @@ void main() {
       expect(parseString(content: result.code).errors, isEmpty);
     });
 
+    for (final (mutator, expression) in [
+      ('ArithmeticOperator', '2 + 3'),
+      ('EqualityOperator', '2 == 3'),
+      ('ConditionalExpression', '2 == 3'),
+    ]) {
+      test('probes pure expressions with only $mutator enabled', () {
+        final result = instrument(
+          'weak.dart',
+          mutator == 'ConditionalExpression'
+              ? 'bool f(){if ($expression) return true; return false;}'
+              : 'Object f() => $expression;',
+          InstrumentOptions(enabledMutators: [mutator]),
+        );
+        expect(result.mutants.where((m) => m.weak == true), isNotEmpty);
+      });
+    }
+
+    test('keeps type-changing division mutants for strong execution', () {
+      for (final expression in ['4 ~/ 2', '2 / 1', '2 * 1']) {
+        final result = instrument(
+          'weak.dart',
+          'num f() => $expression;',
+          InstrumentOptions(enabledMutators: ['ArithmeticOperator']),
+        );
+        expect(result.mutants.single.weak, isNot(isTrue), reason: expression);
+      }
+    });
+
     test('does not probe impure expression operands', () {
       final result = instrument(
         'weak.dart',
@@ -102,7 +130,11 @@ void main() {
     test('probes only pure expression trees and excludes multiplication', () {
       _expectProbe('int value() => 1 * 2;', isProbe: false);
       _expectProbe('int value() => next() + 3;', isProbe: false);
-      _expectProbe('int run() => field;', isProbe: true);
+      _expectProbe(
+        'extension E on bool { int operator +(bool b) => 1; } int value() => true + false;',
+        isProbe: false,
+      );
+      _expectProbe('int run() => field;', isProbe: false);
       _expectProbe('int value() => -1;', isProbe: true);
     });
 
@@ -196,8 +228,8 @@ void main() {
         directive,
         'HEADER',
       );
-      expect(directive.substring(0, afterDirective.offset), endsWith('\n'));
-      expect(afterDirective.text, 'HEADER\n');
+      expect(directive.substring(0, afterDirective.offset), endsWith(';'));
+      expect(afterDirective.text, '\nHEADER\n');
 
       const eofDirective = "import 'dart:math';";
       final eof = headerInsertion(

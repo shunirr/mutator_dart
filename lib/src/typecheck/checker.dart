@@ -421,6 +421,14 @@ final class DartTypeChecker implements TypeChecker {
   final Map<String, List<String>> _baselineCache = <String, List<String>>{};
   String? _activeOverlay;
   int _overlayStamp = DateTime.now().millisecondsSinceEpoch + 1000000;
+  Future<void> _pending = Future<void>.value();
+
+  Future<T> _serialize<T>(Future<T> Function() operation) {
+    final result = _pending.then((_) => operation());
+    _pending = result.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    return result;
+  }
+
   bool _closed = false;
 
   /// Currently overlaid file path, or `null` when no overlay is active.
@@ -440,53 +448,55 @@ final class DartTypeChecker implements TypeChecker {
   @override
   Future<Map<String, String>> check(Iterable<TypecheckMutant> mutants) {
     _ensureOpen();
-    return checkEachAsync(
-      mutants,
-      _readOriginalFile,
-      _diagnoseWithOverlay,
-      canonicalize: canonicalizePath,
-    );
+    return _serialize(() {
+      _ensureOpen();
+      return checkEachAsync(
+        mutants,
+        _readOriginalFile,
+        _diagnoseWithOverlay,
+        canonicalize: canonicalizePath,
+      );
+    });
   }
 
   @override
-  Future<Map<String, String>> equivalent(
-    Iterable<TypecheckMutant> mutants,
-  ) async {
-    _ensureOpen();
-    await _clearActiveOverlay();
+  Future<Map<String, String>> equivalent(Iterable<TypecheckMutant> mutants) =>
+      _serialize(() async {
+        _ensureOpen();
+        await _clearActiveOverlay();
 
-    final byFile = <String, List<TypecheckMutant>>{};
-    for (final mutant in mutants) {
-      final file = canonicalizePath(mutant.file);
-      byFile.putIfAbsent(file, () => <TypecheckMutant>[]).add(mutant);
-    }
+        final byFile = <String, List<TypecheckMutant>>{};
+        for (final mutant in mutants) {
+          final file = canonicalizePath(mutant.file);
+          byFile.putIfAbsent(file, () => <TypecheckMutant>[]).add(mutant);
+        }
 
-    final result = <String, String>{};
-    for (final entry in byFile.entries) {
-      final file = entry.key;
-      final context = _contextForOrNull(file);
-      if (context == null) {
-        continue;
-      }
-      _recorder.recordFile(file);
-      final resolved = await context.currentSession.getResolvedUnit(file);
-      if (resolved is! ResolvedUnitResult) {
-        continue;
-      }
-      result.addAll(provenEquivalent(entry.value, resolved));
-    }
-    return result;
-  }
+        final result = <String, String>{};
+        for (final entry in byFile.entries) {
+          final file = entry.key;
+          final context = _contextForOrNull(file);
+          if (context == null) {
+            continue;
+          }
+          _recorder.recordFile(file);
+          final resolved = await context.currentSession.getResolvedUnit(file);
+          if (resolved is! ResolvedUnitResult) {
+            continue;
+          }
+          result.addAll(provenEquivalent(entry.value, resolved));
+        }
+        return result;
+      });
 
   @override
-  Future<void> close() async {
+  Future<void> close() => _serialize(() async {
     if (_closed) {
       return;
     }
     await _clearActiveOverlay();
     _closed = true;
     await _collection.dispose();
-  }
+  });
 
   void _ensureOpen() {
     if (_closed) {

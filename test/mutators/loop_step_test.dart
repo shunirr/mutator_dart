@@ -21,6 +21,26 @@ void work() {
       );
     });
 
+    test('resolves a single use in its lexical scope', () {
+      const loop = 'for(var i=0;i<limit;i+=step()){}';
+      const source =
+          'int step()=>1; void f(int limit){$loop} void g(){int step()=>0;}';
+      final helper = loopStepHelpers(parseString(content: source).unit)
+          .keys
+          .single;
+      expect(helper.offset, 0);
+      for (final extra in [loop, 'step();', 'final callback = step;']) {
+        expect(
+          loopStepHelpers(
+            parseString(
+              content: 'int step()=>1; void f(int limit){$loop $extra}',
+            ).unit,
+          ),
+          isEmpty,
+        );
+      }
+    });
+
     test('recognizes a local function expression as the helper', () {
       const source = '''
 void work(int limit) {

@@ -551,6 +551,102 @@ void main() {
       return;
     }
     test(
+      'batch timeout retries only suites without a completed result',
+      () async {
+        final tmp = Directory.systemTemp.createTempSync(
+          'mutator_batch_budget_',
+        );
+        addTearDown(() => tmp.deleteSync(recursive: true));
+        final runner = File(p.join(tmp.path, 'runner'));
+        runner.writeAsStringSync(r'''#!/usr/bin/env python3
+import json, os, sys, time
+batch = any('.mutator_batch' in arg for arg in sys.argv)
+path = 'test/.mutator_batch/batch_0_test.dart' if batch else 'test/math_test.dart'
+key = 'first' if batch else os.environ['MUTATOR_ACTIVE']
+with open(__file__ + '.log', 'a') as log:
+    log.write(('batch' if batch else key) + '\n')
+def emit(**frame):
+    print(json.dumps(frame), flush=True)
+emit(type='suite', suite={'id': 1, 'path': path})
+emit(type='group', group={'suiteID': 1, 'testCount': 1})
+name = '__mutator_batch:first suite_0 x' if batch else 'x'
+emit(type='testStart', test={'id': 2, 'suiteID': 1, 'name': name})
+emit(type='testDone', testID=2, result='failure' if batch else 'success')
+if batch:
+    emit(type='testStart', test={'id': 3, 'suiteID': 1, 'name': '(tearDownAll)'})
+    emit(type='print', testID=3, message='__mutator_batch_teardown_complete__')
+    emit(type='testDone', testID=3, result='success', hidden=True)
+    emit(type='suite', suite={'id': 2, 'path': 'test/.mutator_batch/batch_1_test.dart'})
+    emit(type='group', group={'suiteID': 2, 'testCount': 1})
+    emit(type='testStart', test={'id': 4, 'suiteID': 2, 'name': '__mutator_batch:second suite_0 x'})
+    emit(type='testDone', testID=4, result='success')
+    emit(type='testStart', test={'id': 5, 'suiteID': 2, 'name': '(tearDownAll)'})
+    time.sleep(30)
+''');
+        expect(Process.runSync('chmod', ['+x', runner.path]).exitCode, 0);
+        final session = await DartTestSession.create(
+          root: basicDir,
+          dartExecutable: runner.path,
+          sourceFiles: [],
+          filterCompileErrors: false,
+        );
+        addTearDown(session.close);
+        const ids = ['test/math_test.dart#x'];
+        final result = await session.runFlutterBatch({
+          'first': ids,
+          'second': ids,
+        }, const RunMutantOptions(timeoutMs: 2000));
+        expect(result['first']!.killedBy, ids);
+        expect(result['second']!.status, MutantStatus.survived);
+        expect(File('${runner.path}.log').readAsLinesSync(), [
+          'batch',
+          'second',
+        ]);
+      },
+      skip: Platform.isWindows,
+      timeout: const Timeout(Duration(seconds: 60)),
+    );
+
+    test('selected failures keep original suite identities across early exit and batch', () async {
+      final root = Directory.systemTemp.createTempSync('mutator_suite_names_');
+      addTearDown(() => root.deleteSync(recursive: true));
+      File(p.join(basicDir, 'pubspec.yaml'))
+          .copySync(p.join(root.path, 'pubspec.yaml'));
+      Directory(p.join(root.path, 'lib')).createSync();
+      Directory(p.join(root.path, 'test')).createSync();
+      File(p.join(root.path, 'lib/sum.dart'))
+          .writeAsStringSync('int sum(int a, int b) => a + b;');
+      const a = 'test/a_test.dart';
+      const b = r"test/b'$_test.dart";
+      const imports =
+          "import 'package:test/test.dart'; import '../lib/sum.dart';";
+      File(p.join(root.path, a))
+          .writeAsStringSync("$imports void main() { test('same', () {}); }");
+      File(p.join(root.path, b)).writeAsStringSync(
+        "$imports void main() { test('same', () => expect(sum(2, 3), 5)); test('killer', () => expect(sum(3, 4), 7)); }",
+      );
+      await _pubGet(root.path);
+      final session = await DartTestSession.create(
+        root: root.path,
+        maxWorkers: 1,
+      );
+      addTearDown(session.close);
+      final dry = await session.dryRun();
+      expect(dry.failed, isEmpty, reason: dry.failures.toString());
+      expect(dry.tests, hasLength(3));
+      final key = session
+          .mutants()
+          .firstWhere((m) => m.original == '+' && m.replacement == '-')
+          .key;
+      const selection = ['$a#same', '$b#killer'];
+      const options = RunMutantOptions(timeoutMs: 15000);
+      final single = await session.runMutant(key, selection, options);
+      expect(single.killedBy, ['$b#killer']);
+      final batch = await session.runFlutterBatch({key: selection}, options);
+      expect(batch[key]!.killedBy, ['$b#killer'], reason: batch[key]!.reason);
+    }, timeout: const Timeout(Duration(seconds: 90)));
+
+    test(
       'basic_pkg: dryRun, killed, survived, noCoverage, notInfected, earlyExit, killMatrix, maxHeapMb, unmodified tree',
       timeout: const Timeout(Duration(seconds: 90)),
       () async {
@@ -663,7 +759,12 @@ void main() {
             addPlus.key: addTests,
             survivedMutant.key: dry.coverage[survivedMutant.key]!,
           }, const RunMutantOptions(timeoutMs: 15000));
-          expect(batchRes[addPlus.key]?.status, MutantStatus.killed);
+          expect(
+            batchRes[addPlus.key]?.status,
+            MutantStatus.killed,
+            reason: batchRes[addPlus.key]?.reason,
+          );
+          expect(batchRes[addPlus.key]!.killedBy, unorderedEquals(addTests));
           expect(batchRes[survivedMutant.key]?.status, MutantStatus.survived);
         } finally {
           await session.close();

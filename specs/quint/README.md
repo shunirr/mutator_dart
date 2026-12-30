@@ -44,7 +44,7 @@ qntgen's supported subset, compiles Portable Model IR, regenerates Dart into a
 temp directory and diffs it against the committed generated files, generates
 official `quint run --mbt` ITF traces, and replays them through the generated
 Dart state machines with `qntgen_mbt` and through adapters that call the
-production RunClock, JsonlCheckpoint/snapshot store, and `runSharded`. The
+production RunClock, JSONL and SQLite checkpoints, the snapshot store, and `runSharded`. The
 scheduler model keeps at most one in-flight shard per job; broader scheduler
 concurrency remains covered by `test/exec/shard_scheduler_test.dart`. The
 Apalache checks establish the invariants only for executions up to their
@@ -59,3 +59,21 @@ bash tool/run_quint.sh --update
 
 `tool/run_quint.sh --update` only rewrites generated files; commit them with
 the spec change. CI fails if committed generated artifacts drift.
+
+The directed scenarios under `scenarios/` exercise overlapping suites and
+crashes on either side of checkpoint cleanup. Their checked-in ITF traces run
+with `dart test test/formal`, including when no randomized trace directory is
+configured. Regenerate them from the repository root:
+
+```sh
+for scenario in overlap before_finish after_finish; do
+  case "$scenario" in
+    overlap) model=run_clock; steps=5 ;;
+    before_finish) model=incremental_cache; steps=7 ;;
+    after_finish) model=incremental_cache; steps=8 ;;
+  esac
+  node_modules/.bin/quint run "specs/quint/scenarios/$scenario.qnt" \
+    --step scenario --mbt --seed=0x42 --max-steps="$steps" --n-traces=1 \
+    --backend=typescript --out-itf="test/formal/traces/$model/$scenario.itf.json"
+done
+```

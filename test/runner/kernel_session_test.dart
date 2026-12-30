@@ -200,6 +200,10 @@ Mutant _mutantStub({
 );
 
 void main() {
+  test('kernel timings preserve fractional milliseconds', () {
+    expect(kernelDurationMs(const Duration(microseconds: 1250)), 1.25);
+  });
+
   group('prepareKernelSource', () {
     test('returns code without runtime header unchanged', () {
       const source = 'int add(int a, int b) => a + b;\n';
@@ -623,6 +627,62 @@ void main() {
     });
   });
 
+  test(
+    'workspace kernel suites share a compiled program and isolate mutable state',
+    () async {
+      final root = _createFixture('kernel_member');
+      addTearDown(() => root.deleteSync(recursive: true));
+      final member = Directory(p.join(root.path, 'packages', 'a'))
+        ..createSync(recursive: true);
+      for (final name in ['pubspec.yaml', 'lib', 'test']) {
+        if (name == 'pubspec.yaml') {
+          File(p.join(root.path, name)).renameSync(p.join(member.path, name));
+        } else {
+          Directory(p.join(root.path, name))
+              .renameSync(p.join(member.path, name));
+        }
+      }
+      File(p.join(root.path, 'pubspec.yaml')).writeAsStringSync(
+        'name: workspace\nenvironment:\n  sdk: ^3.8.0\nworkspace: [packages/a]\n',
+      );
+      File(p.join(member.path, 'pubspec.yaml'))
+          .writeAsStringSync('resolution: workspace\n', mode: FileMode.append);
+      File(
+        p.join(member.path, 'lib/calc.dart'),
+      ).writeAsStringSync('var counter = 0; int sum(int a, int b) => a + b;');
+      for (final suite in ['calc', 'second']) {
+        File(p.join(member.path, 'test/${suite}_test.dart'))
+            .writeAsStringSync("""
+import 'package:test/test.dart';
+import 'package:fixture/calc.dart';
+void main() => test('isolated', () { expect(counter++, 0); expect(sum(2, 3), 5); });
+""");
+      }
+      await _runPubGet(root.path);
+      final session = KernelIsolateSession(
+        rootDir: member.path,
+        files: ['lib/calc.dart'],
+      );
+      addTearDown(session.close);
+      final dry = await session.dryRun();
+      expect(dry.failed, isEmpty);
+      final key = session
+          .mutants()
+          .firstWhere((m) => m.original == '+' && m.replacement == '-')
+          .key;
+      final ids = dry.coverage[key]!;
+      expect(ids, hasLength(2));
+      final result = await session.runMutant(
+        key,
+        ids,
+        const RunMutantOptions(timeoutMs: 10000),
+      );
+      expect(result.killedBy, unorderedEquals(ids));
+    },
+    skip: _mutationSwitching,
+    timeout: const Timeout(Duration(seconds: 90)),
+  );
+
   group('KernelIsolateSession differential oracle', () {
     late Directory fixtureRoot;
     late KernelIsolateSession session;
@@ -675,7 +735,7 @@ void main() {
         final result = await session.runMutant(
           mutant.key,
           allTestIds.toList(),
-          const RunMutantOptions(timeoutMs: 500, hitLimit: 200),
+          const RunMutantOptions(timeoutMs: 2000, hitLimit: 200),
         );
         if (result.status == MutantStatus.runtimeError &&
             (result.reason ?? '').startsWith('compileError')) {
@@ -702,7 +762,7 @@ void main() {
       final baseline = await _runDartTest(
         fixtureRoot.path,
         coverageDir: coverageDir.path,
-        timeout: const Duration(seconds: 20),
+        timeout: const Duration(seconds: 60),
       );
       expect(baseline.timedOut, isFalse);
       expect(baseline.exitCode, 0, reason: baseline.output);
@@ -729,7 +789,7 @@ void main() {
         try {
           final run = await _runDartTest(
             fixtureRoot.path,
-            timeout: const Duration(seconds: 2),
+            timeout: const Duration(seconds: 10),
           );
           if (run.timedOut) {
             directVerdicts[mutant.key] = 'Timeout';

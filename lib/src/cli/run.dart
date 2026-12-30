@@ -26,7 +26,8 @@ import '../core/plan.dart' show plan, toResult;
 import '../core/runner_contract.dart';
 import '../core/sample.dart' show estimatedCost, orderByCost, selectPerLine;
 import '../core/types.dart';
-import '../exec/checkpoint.dart' show CheckpointStore, openCheckpoint;
+import '../exec/checkpoint.dart'
+    show CheckpointStore, checkpointInputs, openCheckpoint;
 import '../exec/estimate.dart'
     show RunEstimate, estimateWork, formatDuration, remainingMs;
 import '../exec/shard_scheduler.dart' show ShardedJob, runSharded, splitByFile;
@@ -467,6 +468,9 @@ Future<Session> _createSession(
   String root,
   RunOptions options,
 ) async {
+  final concurrency = math.max(1, options.concurrency ?? 1);
+  final total = options.maxWorkers;
+  final budget = total == null ? null : math.max(1, total ~/ concurrency);
   switch (setup.runner) {
     case RunnerKind.dartTest:
     case RunnerKind.flutterTest:
@@ -475,7 +479,8 @@ Future<Session> _createSession(
         root: root,
         sourceFiles: setup.files,
         instrumentOptions: setup.instrumentOptions,
-        maxWorkers: options.maxWorkers,
+        isFlutter: setup.runner == RunnerKind.flutterTest,
+        maxWorkers: budget,
         maxHeapMb: options.maxHeapMb,
         earlyExit: !options.killMatrix,
         killMatrix: options.killMatrix,
@@ -500,7 +505,7 @@ Future<Session> _createSession(
       return ExternalAdapterSession.connect(
         rootDir: root,
         command: command,
-        jobs: options.concurrency ?? 1,
+        jobs: math.min(concurrency, budget ?? concurrency),
       );
     case RunnerKind.vitest:
     case RunnerKind.jest:
@@ -1831,8 +1836,8 @@ Future<Report> runMutation(RunOptions options) async {
     final weakFlag = options.weakMutation ?? true;
     final jobCountBeforeCheckpoint = jobs.length;
     if (jobs.isNotEmpty) {
-      final inputs = hash(
-        jsonEncode(<Object?>[
+      final inputs = checkpointInputs(
+        <Object?>[
           SNAPSHOT_VERSION,
           root,
           envHash,
@@ -1842,7 +1847,10 @@ Future<Report> runMutation(RunOptions options) async {
           options.timeoutFactor,
           _sortedEntries(sourceHashes),
           _sortedEntries(finalTestFiles),
-        ]),
+        ],
+        externalStamp: session is ExternalAdapterSession
+            ? session.fingerprint
+            : null,
       );
       checkpoint = openCheckpoint(
         '$snapshotPath.resume.sqlite',

@@ -1,5 +1,6 @@
 // Mutant sampling and run ordering for large runs (pure functions).
 
+import 'hash.dart';
 import 'types.dart';
 
 /// Built-in mutators, most productive first. Google's "Practical Mutation
@@ -86,7 +87,7 @@ int _byProductivity(Mutant a, Mutant b) {
   return a.key.compareTo(b.key);
 }
 
-String _tieBreak(String key) => _cyrb53(key).padLeft(11, '0');
+String _tieBreak(String key) => cyrb53(key).padLeft(11, '0');
 
 /// A copy of [items], cheapest first; equal costs ordered by key (stable across runs).
 // mutator-critical
@@ -118,25 +119,4 @@ double estimatedCost(List<String> tests, Map<String, num> durations) {
     total += durations[t] ?? 0.0;
   }
   return total;
-}
-
-// TODO(wave2): unify with `hash.dart` (`cyrb53`) after Wave 1 merges.
-int _imul32(int a, int b) => (a * b) & 0xFFFFFFFF;
-
-String _cyrb53(String input) {
-  var h1 = 0xdeadbeef;
-  var h2 = 0x41c6ce57;
-  for (var i = 0; i < input.length; i++) {
-    final ch = input.codeUnitAt(i);
-    h1 = _imul32(h1 ^ ch, 2654435761);
-    h2 = _imul32(h2 ^ ch, 1597334677);
-  }
-  h1 =
-      _imul32(h1 ^ (h1 >>> 16), 2246822507) ^
-      _imul32(h2 ^ (h2 >>> 13), 3266489909);
-  h2 =
-      _imul32(h2 ^ (h2 >>> 16), 2246822507) ^
-      _imul32(h1 ^ (h1 >>> 13), 3266489909);
-  final value = 4294967296 * (2097151 & h2) + h1;
-  return value.toRadixString(36);
 }

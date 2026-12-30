@@ -153,7 +153,7 @@ List<String> uncollectedTests(
 
 bool _neverExcluded(String file) => false;
 
-const Set<String> _testCallNames = <String>{'test', 'group'};
+const Set<String> _testCallNames = <String>{'test', 'group', 'testWidgets'};
 
 bool _isSkippedValue(Expression value) {
   if (value is BooleanLiteral) {
@@ -200,11 +200,16 @@ List<SkippedTest> skippedTests(
     throwIfDiagnostics: false,
   );
   final starts = lineStarts(source);
+  final prefixes = parsed.unit.directives
+      .whereType<ImportDirective>()
+      .map((d) => d.prefix?.name)
+      .nonNulls
+      .toSet();
   final skipLines = <int>{};
   walkDartAst(parsed.unit, (frame) {
     final node = frame.node;
     if (node is MethodInvocation &&
-        node.target == null &&
+        (node.target == null || prefixes.contains(node.target?.toSource())) &&
         _testCallNames.contains(node.methodName.name)) {
       _collectSkipLines(node.argumentList, starts, skipLines);
     } else if (node is FunctionExpressionInvocation &&

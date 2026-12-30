@@ -132,6 +132,43 @@ import 'missing.dart';
       expect(intoA.where((i) => !i.reexport), hasLength(1));
     });
 
+    for (final directive in [
+      "import 'stub.dart' if (dart.library.io) 'impl.dart' as api;",
+      "export 'stub.dart' if (dart.library.io) 'impl.dart' show feature;",
+      "part 'impl.dart';",
+    ]) {
+      test('invalidates a parent-reading test through $directive', () {
+        final dir = Directory.systemTemp.createTempSync('consumers_');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        File(p.join(dir.path, 'parent.dart')).writeAsStringSync(directive);
+        final impl = p.join(dir.path, 'impl.dart');
+        final graph = importGraph(
+          root: dir.path,
+          sources: {impl: _info()},
+          others: ['parent.dart'],
+          resolve: (_, uri) => uri == 'impl.dart' ? impl : null,
+        );
+        final edge = graph['impl.dart']!.single;
+        if (directive.startsWith('import')) expect(edge.binding.local, 'api');
+        if (directive.startsWith('export')) {
+          expect(edge.binding.imported, 'feature');
+        }
+        final invalidated = followNames(
+          scopes: {},
+          importers: graph,
+          seeds: [('impl.dart', 'feature')],
+          reach: (_, _) => false,
+        );
+        expect(invalidated, {'parent.dart'});
+        expect(
+          loadersOf(invalidated.single, {
+            'consumer_test.dart': ['parent.dart'],
+          }, {}),
+          ['consumer_test.dart'],
+        );
+      });
+    }
+
     test('links main libraries and parts in both directions', () {
       const root = '/p';
       final sources = <String, SourceInfo>{

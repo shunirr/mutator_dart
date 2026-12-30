@@ -221,6 +221,30 @@ bad line
     expect(registry, isNot(contains(shortProc)));
   });
 
+  test('parent exit releases inherited pipes and the process group', () async {
+    if (Platform.isWindows) return;
+    final registry = <GuardedProcess>{};
+    final guarded = await GuardedProcess.start('sh', [
+      '-c',
+      r'sleep 30 & echo $!',
+    ], registry: registry);
+    final output = guarded.process.stdout.transform(utf8.decoder).join();
+    final errors = guarded.process.stderr.drain<void>();
+    expect(await guarded.process.exitCode, 0);
+    final pid = int.parse(
+      (await output.timeout(const Duration(seconds: 4))).trim(),
+    );
+    await errors.timeout(const Duration(seconds: 4));
+    expect(registry, isEmpty);
+    final state = Process.runSync('ps', [
+      '-o',
+      'stat=',
+      '-p',
+      '$pid',
+    ]).stdout.toString().trim();
+    expect(state.isEmpty || state.startsWith('Z'), isTrue);
+  });
+
   test('reapOrphans kills real reparented orphan worker on POSIX', () async {
     if (Platform.isWindows) {
       return;

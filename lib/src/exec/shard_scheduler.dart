@@ -102,7 +102,7 @@ Future<List<J>> runSharded<J extends ShardedJob>({
             item.settled = true;
             continue;
           }
-          if (shouldStop?.call() ?? false) {
+          if (failed || (shouldStop?.call() ?? false)) {
             continue;
           }
         }
@@ -136,19 +136,7 @@ Future<List<J>> runSharded<J extends ShardedJob>({
   final futures = <Future<void>>[
     for (var worker = 0; worker < workers; worker++) work(worker),
   ];
-  Object? failure;
-  StackTrace? failureStack;
-  for (final future in futures) {
-    try {
-      await future;
-    } on Object catch (error, stackTrace) {
-      failure ??= error;
-      failureStack ??= stackTrace;
-    }
-  }
-  if (failure != null) {
-    Error.throwWithStackTrace(failure, failureStack!);
-  }
+  await Future.wait(futures);
   return <J>[
     for (final item in state)
       if (!item.settled) item.job,

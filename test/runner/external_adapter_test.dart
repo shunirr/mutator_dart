@@ -80,6 +80,10 @@ elif op == "discover":
         records[0]["scope"] = [1]
     out["records"] = records
 elif op == "execute":
+    if mode == "pipe-child":
+        import subprocess, time
+        subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+        time.sleep(30)
     ids = request.get("ids")
     inventory = request.get("inventory")
     if not isinstance(ids, list) or not isinstance(inventory, list):
@@ -813,6 +817,40 @@ void main() {
       expect(Directory(workDir).existsSync(), isFalse);
       await session.close();
     });
+
+    test('bounds the timeout when a grandchild inherits both pipes', () async {
+      final session = await ExternalAdapterSession.connect(
+        rootDir: fixture.root.path,
+        command: fixture.command('pipe-child'),
+      );
+      addTearDown(session.close);
+      final result = await session
+          .runMutant('m1', ['test_a'], const RunMutantOptions(timeoutMs: 400))
+          .timeout(const Duration(seconds: 5));
+      expect(result.status, MutantStatus.timeout);
+    });
+
+    test(
+      'failed discovery cleans up only session-owned work directories',
+      () async {
+        final explicit = Directory.systemTemp.createTempSync(
+          'mutator_explicit_',
+        );
+        addTearDown(() => explicit.deleteSync(recursive: true));
+        for (final workDir in [null, explicit.path]) {
+          await expectLater(
+            ExternalAdapterSession.connect(
+              rootDir: fixture.root.path,
+              command: fixture.command('duplicate-site'),
+              workDir: workDir,
+            ),
+            throwsA(isA<ExternalAdapterException>()),
+          );
+          final actual = fixture.requests().last['workDir'] as String;
+          expect(Directory(actual).existsSync(), workDir != null);
+        }
+      },
+    );
 
     test('maps Unviable and Timeout outcomes', () async {
       final unviable = await ExternalAdapterSession.connect(

@@ -64,6 +64,10 @@ const List<String> _oracleCases = <String>[
   'int oracle49() { var total = 0; for (var i = 0; i < 2; i++) { for (var j = 0; j < 2; j++) { total += i + j; } } return total; }',
   'int oracle50() { var value = 0; outer: while (value < 5) { value++; if (value == 3) break outer; } return value; }',
   'Future<int> oracle51() async { var value = 1; try { value += await Future<int>.value(2); } finally { value += 1; } return value; }',
+  r'bool oracle52() => (const (true, 42)).$1;',
+  'bool oracle53() => (const (flag: true,)).flag;',
+  r'bool oracle54() => (const (const (true, 42), 7)).$1.$1;',
+  "int oracle55() => ('a' 'b').length;",
 ];
 
 const Set<String> _enabled = <String>{
@@ -89,7 +93,7 @@ void main() {
     );
     return;
   }
-  test('mutation switching oracle: 52 Dart behavior cases', () async {
+  test('mutation switching oracle: Dart behavior cases', () async {
     final dynamicCases = _oracleCases
         .map(
           (String code) => code
@@ -115,7 +119,7 @@ $dynamicCases
           (FunctionDeclaration node) => node.name.lexeme.startsWith('oracle'),
         )
         .toList(growable: false);
-    expect(functions.length, 52);
+    expect(functions.length, _oracleCases.length);
     final ranges = functions
         .map(
           (FunctionDeclaration node) =>
@@ -132,6 +136,15 @@ $dynamicCases
         .where((Mutant mutant) => mutant.ignored == null)
         .toList(growable: false);
     expect(placed, isNotEmpty);
+
+    expect(
+      placed
+          .where(
+            (m) => m.scope.id == 'oracle55' && m.mutator == 'StringLiteral',
+          )
+          .map((m) => m.original),
+      unorderedEquals(["'a' 'b'", "'a'", "'b'"]),
+    );
 
     final directFunctions = <String>[];
     final originalNames = <String, String>{};
@@ -220,6 +233,58 @@ ${mutantCalls.join('\n')}
       reason: '${execution.stdout}\n${execution.stderr}',
     );
   });
+
+  test('instrumented guards preserve values, reads, and promotions', () async {
+    const source = '''
+import 'dart:math'; int maximum(){
+  return max(1,2);
+}
+int reads = 0;
+bool get flag => ++reads == 1;
+int f(){if(flag)return 42;return 0;}
+bool promoted(int? x){if(x!=null)return x.isEven;return false;}
+bool unusedGuard(int? x) => x != null ? true : false;
+class C { final bool x; const C(bool b): assert(b == true), x=true; }
+''';
+    final result = instrument(
+      'guard.dart',
+      source,
+      InstrumentOptions(
+        enabledMutators: [
+          'ConditionalExpression',
+          'EqualityOperator',
+          'BooleanLiteral',
+        ],
+      ),
+    );
+    final guards = result.mutants.where((m) => m.mutator == 'EqualityOperator');
+    expect(
+      guards.singleWhere((m) => m.scope.id == 'promoted').ignored,
+      'unplaceable',
+    );
+    expect(
+      guards.singleWhere((m) => m.scope.id == 'unusedGuard').ignored,
+      isNull,
+    );
+    expect(
+      result.mutants.where((m) => m.range.start >= source.indexOf('assert(')),
+      everyElement(predicate<Mutant>((m) => m.ignored == 'const-context')),
+    );
+    final directory = await Directory.systemTemp.createTemp('mutator-guard-');
+    addTearDown(() => directory.delete(recursive: true));
+    final script = File('${directory.path}/guard.dart');
+    await script.writeAsString(
+      '${result.code}\nvoid main(){print([f(),reads,promoted(2),promoted(null),const C(true).x,maximum()]);}',
+    );
+    for (final collect in [true, false]) {
+      final run = await Process.run(Platform.resolvedExecutable, [
+        '-DMUTATOR_COLLECT=$collect',
+        script.path,
+      ]);
+      expect(run.exitCode, 0, reason: run.stderr.toString());
+      expect(run.stdout.toString().trim(), '[42, 1, true, false, true, 2]');
+    }
+  }, timeout: const Timeout(Duration(minutes: 2)));
 
   test('infinite loop mutations stop at the hit limit', () async {
     const source = '''

@@ -415,9 +415,14 @@ final class GuardedProcess {
   }
 
   void _onExit() {
+    if (_closed) return;
+    if (usesProcessGroup) {
+      // Descendants can outlive the leader and keep its output pipes open.
+      Process.killPid(-pid, ProcessSignal.sigkill);
+    }
     _closed = true;
     _registry?.remove(this);
-    _jobObject?.close();
+    _jobObject?.terminateAndClose();
   }
 }
 

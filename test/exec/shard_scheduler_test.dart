@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:kiri_check/kiri_check.dart';
 import 'package:mutator_dart/src/core/runner_contract.dart';
 import 'package:mutator_dart/src/core/types.dart';
@@ -516,6 +518,73 @@ void main() {
         expect(left.map((job) => job.id), <String>['one', 'two']);
       },
     );
+
+    test('later worker errors are handled while worker zero drains', () async {
+      final drain = Completer<void>();
+      final failing = Completer<void>();
+      final result = expectLater(
+        runSharded(
+          workers: 2,
+          jobs: const [
+            _Job('slow', [
+              ['a'],
+            ]),
+            _Job('fail', [
+              ['b'],
+            ]),
+          ],
+          run: (worker, job, _) async {
+            if (worker == 1) {
+              failing.complete();
+              throw StateError('later worker');
+            }
+            await drain.future;
+            return _outcome(MutantStatus.survived, 1);
+          },
+          onDone: (_, _) {},
+        ),
+        throwsStateError,
+      );
+      await failing.future;
+      await Future<void>.delayed(Duration.zero);
+      drain.complete();
+      await result;
+    });
+
+    test('a pending precheck cannot launch a runner after failure', () async {
+      final checking = Completer<void>();
+      final release = Completer<bool>();
+      final started = <String>[];
+      final result = expectLater(
+        runSharded(
+          workers: 2,
+          jobs: const [
+            _Job('fail', [
+              ['a'],
+            ]),
+            _Job('waiting', [
+              ['b'],
+            ]),
+          ],
+          precheck: (job) async {
+            if (job.id == 'fail') return false;
+            checking.complete();
+            return release.future;
+          },
+          run: (_, job, _) async {
+            started.add(job.id);
+            throw StateError('failed');
+          },
+          onDone: (_, _) {},
+        ),
+        throwsStateError,
+      );
+      await checking.future;
+      await Future<void>.delayed(Duration.zero);
+      release.complete(false);
+      await result;
+      expect(started, ['fail']);
+    });
 
     test('runner errors stop new claims after in-flight work drains', () async {
       final started = <String>[];

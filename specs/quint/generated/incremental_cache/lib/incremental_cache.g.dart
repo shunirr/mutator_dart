@@ -3,7 +3,7 @@
 // quintVersion: 0.35.1
 // irVersion: 0.2
 // generatorVersion: 0.1.0
-// fingerprint: 3b7a06aeae7e91ab97421a80409aa5a94055e08198d7dd4c019b77c7f726a766
+// fingerprint: 90436652f0136dff884e5f7053464200137a101e9a9e1f8eba5251275f730af9
 // ignore_for_file: dead_code, no_leading_underscores_for_local_identifiers
 
 String expectedFor(String version, String key) => ((version == "v1")
@@ -12,13 +12,10 @@ String expectedFor(String version, String key) => ((version == "v1")
 
 final class IncrementalCacheState {
   const IncrementalCacheState({
+    required this.promoted1,
+    required this.promoted2,
+    required this.awaitingFinish,
     required this.inputVersion,
-    required this.checkpoint1,
-    required this.checkpoint2,
-    required this.checkpointed1,
-    required this.checkpointed2,
-    required this.savedInput1,
-    required this.savedInput2,
     required this.stored1v1,
     required this.stored1v2,
     required this.stored2v1,
@@ -35,13 +32,10 @@ final class IncrementalCacheState {
     required this.crashed,
     required this.resumed,
   });
+  final bool promoted1;
+  final bool promoted2;
+  final bool awaitingFinish;
   final String inputVersion;
-  final String checkpoint1;
-  final String checkpoint2;
-  final bool checkpointed1;
-  final bool checkpointed2;
-  final String savedInput1;
-  final String savedInput2;
   final String stored1v1;
   final String stored1v2;
   final String stored2v1;
@@ -61,13 +55,10 @@ final class IncrementalCacheState {
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is IncrementalCacheState &&
+          other.promoted1 == promoted1 &&
+          other.promoted2 == promoted2 &&
+          other.awaitingFinish == awaitingFinish &&
           other.inputVersion == inputVersion &&
-          other.checkpoint1 == checkpoint1 &&
-          other.checkpoint2 == checkpoint2 &&
-          other.checkpointed1 == checkpointed1 &&
-          other.checkpointed2 == checkpointed2 &&
-          other.savedInput1 == savedInput1 &&
-          other.savedInput2 == savedInput2 &&
           other.stored1v1 == stored1v1 &&
           other.stored1v2 == stored1v2 &&
           other.stored2v1 == stored2v1 &&
@@ -85,13 +76,10 @@ final class IncrementalCacheState {
           other.resumed == resumed;
   @override
   int get hashCode => Object.hashAll([
+    promoted1,
+    promoted2,
+    awaitingFinish,
     inputVersion,
-    checkpoint1,
-    checkpoint2,
-    checkpointed1,
-    checkpointed2,
-    savedInput1,
-    savedInput2,
     stored1v1,
     stored1v2,
     stored2v1,
@@ -110,7 +98,7 @@ final class IncrementalCacheState {
   ]);
   @override
   String toString() =>
-      'IncrementalCacheState(inputVersion: $inputVersion, checkpoint1: $checkpoint1, checkpoint2: $checkpoint2, checkpointed1: $checkpointed1, checkpointed2: $checkpointed2, savedInput1: $savedInput1, savedInput2: $savedInput2, stored1v1: $stored1v1, stored1v2: $stored1v2, stored2v1: $stored2v1, stored2v2: $stored2v2, result1: $result1, result2: $result2, reused1: $reused1, reused2: $reused2, temporary1: $temporary1, temporary2: $temporary2, snapshot1: $snapshot1, snapshot2: $snapshot2, snapshotInput: $snapshotInput, crashed: $crashed, resumed: $resumed)';
+      'IncrementalCacheState(promoted1: $promoted1, promoted2: $promoted2, awaitingFinish: $awaitingFinish, inputVersion: $inputVersion, stored1v1: $stored1v1, stored1v2: $stored1v2, stored2v1: $stored2v1, stored2v2: $stored2v2, result1: $result1, result2: $result2, reused1: $reused1, reused2: $reused2, temporary1: $temporary1, temporary2: $temporary2, snapshot1: $snapshot1, snapshot2: $snapshot2, snapshotInput: $snapshotInput, crashed: $crashed, resumed: $resumed)';
 }
 
 sealed class IncrementalCacheEvent {
@@ -195,6 +183,16 @@ final class Publish extends IncrementalCacheEvent {
   String toString() => 'Publish()';
 }
 
+final class Finish extends IncrementalCacheEvent {
+  const Finish();
+  @override
+  bool operator ==(Object other) => identical(this, other) || other is Finish;
+  @override
+  int get hashCode => Object.hashAll([]);
+  @override
+  String toString() => 'Finish()';
+}
+
 sealed class IncrementalCacheTransition {
   const IncrementalCacheTransition();
 }
@@ -224,13 +222,10 @@ final class Rejected extends IncrementalCacheTransition {
 final class IncrementalCacheMachine {
   const IncrementalCacheMachine();
   IncrementalCacheState initial() => IncrementalCacheState(
+    promoted1: false,
+    promoted2: false,
+    awaitingFinish: false,
     inputVersion: "v1",
-    checkpoint1: "Survived",
-    checkpoint2: "Survived",
-    checkpointed1: false,
-    checkpointed2: false,
-    savedInput1: "None",
-    savedInput2: "None",
     stored1v1: "None",
     stored1v2: "None",
     stored2v1: "None",
@@ -260,13 +255,10 @@ final class IncrementalCacheMachine {
         }
         return Applied(
           IncrementalCacheState(
+            promoted1: state.promoted1,
+            promoted2: state.promoted2,
+            awaitingFinish: state.awaitingFinish,
             inputVersion: state.inputVersion,
-            checkpoint1: state.checkpoint1,
-            checkpoint2: state.checkpoint2,
-            checkpointed1: state.checkpointed1,
-            checkpointed2: state.checkpointed2,
-            savedInput1: state.savedInput1,
-            savedInput2: state.savedInput2,
             stored1v1: state.stored1v1,
             stored1v2: state.stored1v2,
             stored2v1: state.stored2v1,
@@ -296,17 +288,10 @@ final class IncrementalCacheMachine {
         }
         return Applied(
           IncrementalCacheState(
+            promoted1: (state.promoted1 || (_p0 == "k1")),
+            promoted2: (state.promoted2 || (_p0 == "k2")),
+            awaitingFinish: state.awaitingFinish,
             inputVersion: state.inputVersion,
-            checkpoint1: ((_p0 == "k1") ? state.result1 : state.checkpoint1),
-            checkpoint2: ((_p0 == "k2") ? state.result2 : state.checkpoint2),
-            checkpointed1: ((_p0 == "k1") ? true : state.checkpointed1),
-            checkpointed2: ((_p0 == "k2") ? true : state.checkpointed2),
-            savedInput1: ((_p0 == "k1")
-                ? state.inputVersion
-                : state.savedInput1),
-            savedInput2: ((_p0 == "k2")
-                ? state.inputVersion
-                : state.savedInput2),
             stored1v1: (((_p0 == "k1") && (state.inputVersion == "v1"))
                 ? state.result1
                 : state.stored1v1),
@@ -338,13 +323,10 @@ final class IncrementalCacheMachine {
         }
         return Applied(
           IncrementalCacheState(
+            promoted1: false,
+            promoted2: false,
+            awaitingFinish: false,
             inputVersion: _p0,
-            checkpoint1: state.checkpoint1,
-            checkpoint2: state.checkpoint2,
-            checkpointed1: state.checkpointed1,
-            checkpointed2: state.checkpointed2,
-            savedInput1: state.savedInput1,
-            savedInput2: state.savedInput2,
             stored1v1: state.stored1v1,
             stored1v2: state.stored1v2,
             stored2v1: state.stored2v1,
@@ -368,13 +350,10 @@ final class IncrementalCacheMachine {
         }
         return Applied(
           IncrementalCacheState(
+            promoted1: false,
+            promoted2: false,
+            awaitingFinish: false,
             inputVersion: state.inputVersion,
-            checkpoint1: state.checkpoint1,
-            checkpoint2: state.checkpoint2,
-            checkpointed1: state.checkpointed1,
-            checkpointed2: state.checkpointed2,
-            savedInput1: state.savedInput1,
-            savedInput2: state.savedInput2,
             stored1v1: state.stored1v1,
             stored1v2: state.stored1v2,
             stored2v1: state.stored2v1,
@@ -398,13 +377,14 @@ final class IncrementalCacheMachine {
         }
         return Applied(
           IncrementalCacheState(
+            promoted1: ((state.inputVersion == "v1")
+                ? (state.stored1v1 != "None")
+                : (state.stored1v2 != "None")),
+            promoted2: ((state.inputVersion == "v1")
+                ? (state.stored2v1 != "None")
+                : (state.stored2v2 != "None")),
+            awaitingFinish: state.awaitingFinish,
             inputVersion: state.inputVersion,
-            checkpoint1: state.checkpoint1,
-            checkpoint2: state.checkpoint2,
-            checkpointed1: state.checkpointed1,
-            checkpointed2: state.checkpointed2,
-            savedInput1: state.savedInput1,
-            savedInput2: state.savedInput2,
             stored1v1: state.stored1v1,
             stored1v2: state.stored1v2,
             stored2v1: state.stored2v1,
@@ -437,13 +417,10 @@ final class IncrementalCacheMachine {
         }
         return Applied(
           IncrementalCacheState(
+            promoted1: state.promoted1,
+            promoted2: state.promoted2,
+            awaitingFinish: state.awaitingFinish,
             inputVersion: state.inputVersion,
-            checkpoint1: state.checkpoint1,
-            checkpoint2: state.checkpoint2,
-            checkpointed1: state.checkpointed1,
-            checkpointed2: state.checkpointed2,
-            savedInput1: state.savedInput1,
-            savedInput2: state.savedInput2,
             stored1v1: state.stored1v1,
             stored1v2: state.stored1v2,
             stored2v1: state.stored2v1,
@@ -472,13 +449,10 @@ final class IncrementalCacheMachine {
         }
         return Applied(
           IncrementalCacheState(
+            promoted1: state.promoted1,
+            promoted2: state.promoted2,
+            awaitingFinish: true,
             inputVersion: state.inputVersion,
-            checkpoint1: state.checkpoint1,
-            checkpoint2: state.checkpoint2,
-            checkpointed1: state.checkpointed1,
-            checkpointed2: state.checkpointed2,
-            savedInput1: state.savedInput1,
-            savedInput2: state.savedInput2,
             stored1v1: state.stored1v1,
             stored1v2: state.stored1v2,
             stored2v1: state.stored2v1,
@@ -492,6 +466,41 @@ final class IncrementalCacheMachine {
             snapshot1: state.temporary1,
             snapshot2: state.temporary2,
             snapshotInput: state.inputVersion,
+            crashed: state.crashed,
+            resumed: state.resumed,
+          ),
+        );
+      case Finish():
+        if (!(state.awaitingFinish)) {
+          return const Rejected();
+        }
+        return Applied(
+          IncrementalCacheState(
+            promoted1: false,
+            promoted2: false,
+            awaitingFinish: false,
+            inputVersion: state.inputVersion,
+            stored1v1: ((state.promoted1 && (state.inputVersion == "v1"))
+                ? "None"
+                : state.stored1v1),
+            stored1v2: ((state.promoted1 && (state.inputVersion == "v2"))
+                ? "None"
+                : state.stored1v2),
+            stored2v1: ((state.promoted2 && (state.inputVersion == "v1"))
+                ? "None"
+                : state.stored2v1),
+            stored2v2: ((state.promoted2 && (state.inputVersion == "v2"))
+                ? "None"
+                : state.stored2v2),
+            result1: state.result1,
+            result2: state.result2,
+            reused1: state.reused1,
+            reused2: state.reused2,
+            temporary1: state.temporary1,
+            temporary2: state.temporary2,
+            snapshot1: state.snapshot1,
+            snapshot2: state.snapshot2,
+            snapshotInput: state.snapshotInput,
             crashed: state.crashed,
             resumed: state.resumed,
           ),

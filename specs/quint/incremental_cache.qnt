@@ -8,13 +8,10 @@ module incremental_cache {
       (if (key == "k1") "Survived" else "Killed")
       else (if (key == "k1") "Killed" else "Survived")
 
+  var promoted1: bool
+  var promoted2: bool
+  var awaitingFinish: bool
   var inputVersion: str
-  var checkpoint1: str
-  var checkpoint2: str
-  var checkpointed1: bool
-  var checkpointed2: bool
-  var savedInput1: str
-  var savedInput2: str
   var stored1v1: str
   var stored1v2: str
   var stored2v1: str
@@ -32,13 +29,10 @@ module incremental_cache {
   var resumed: bool
 
   action init = all {
+    promoted1' = false,
+    promoted2' = false,
+    awaitingFinish' = false,
     inputVersion' = "v1",
-    checkpoint1' = "Survived",
-    checkpoint2' = "Survived",
-    checkpointed1' = false,
-    checkpointed2' = false,
-    savedInput1' = "None",
-    savedInput2' = "None",
     stored1v1' = "None",
     stored1v2' = "None",
     stored2v1' = "None",
@@ -60,13 +54,10 @@ module incremental_cache {
     not(crashed),
     (key == "k1" and result1 == "None") or
       (key == "k2" and result2 == "None"),
+    promoted1' = promoted1,
+    promoted2' = promoted2,
+    awaitingFinish' = awaitingFinish,
     inputVersion' = inputVersion,
-    checkpoint1' = checkpoint1,
-    checkpoint2' = checkpoint2,
-    checkpointed1' = checkpointed1,
-    checkpointed2' = checkpointed2,
-    savedInput1' = savedInput1,
-    savedInput2' = savedInput2,
     stored1v1' = stored1v1,
     stored1v2' = stored1v2,
     stored2v1' = stored2v1,
@@ -88,13 +79,10 @@ module incremental_cache {
     not(crashed),
     (key == "k1" and result1 != "None") or
       (key == "k2" and result2 != "None"),
+    promoted1' = (promoted1 or key == "k1"),
+    promoted2' = (promoted2 or key == "k2"),
+    awaitingFinish' = awaitingFinish,
     inputVersion' = inputVersion,
-    checkpoint1' = if (key == "k1") result1 else checkpoint1,
-    checkpoint2' = if (key == "k2") result2 else checkpoint2,
-    checkpointed1' = if (key == "k1") true else checkpointed1,
-    checkpointed2' = if (key == "k2") true else checkpointed2,
-    savedInput1' = if (key == "k1") inputVersion else savedInput1,
-    savedInput2' = if (key == "k2") inputVersion else savedInput2,
     stored1v1' = if (key == "k1" and inputVersion == "v1") result1 else stored1v1,
     stored1v2' = if (key == "k1" and inputVersion == "v2") result1 else stored1v2,
     stored2v1' = if (key == "k2" and inputVersion == "v1") result2 else stored2v1,
@@ -114,13 +102,10 @@ module incremental_cache {
 
   action changeInput(version: str): bool = all {
     version != inputVersion,
+    promoted1' = false,
+    promoted2' = false,
+    awaitingFinish' = false,
     inputVersion' = version,
-    checkpoint1' = checkpoint1,
-    checkpoint2' = checkpoint2,
-    checkpointed1' = checkpointed1,
-    checkpointed2' = checkpointed2,
-    savedInput1' = savedInput1,
-    savedInput2' = savedInput2,
     stored1v1' = stored1v1,
     stored1v2' = stored1v2,
     stored2v1' = stored2v1,
@@ -140,13 +125,10 @@ module incremental_cache {
 
   action crash = all {
     not(crashed),
+    promoted1' = false,
+    promoted2' = false,
+    awaitingFinish' = false,
     inputVersion' = inputVersion,
-    checkpoint1' = checkpoint1,
-    checkpoint2' = checkpoint2,
-    checkpointed1' = checkpointed1,
-    checkpointed2' = checkpointed2,
-    savedInput1' = savedInput1,
-    savedInput2' = savedInput2,
     stored1v1' = stored1v1,
     stored1v2' = stored1v2,
     stored2v1' = stored2v1,
@@ -166,13 +148,10 @@ module incremental_cache {
 
   action resume = all {
     crashed,
+    promoted1' = if (inputVersion == "v1") stored1v1 != "None" else stored1v2 != "None",
+    promoted2' = if (inputVersion == "v1") stored2v1 != "None" else stored2v2 != "None",
+    awaitingFinish' = awaitingFinish,
     inputVersion' = inputVersion,
-    checkpoint1' = checkpoint1,
-    checkpoint2' = checkpoint2,
-    checkpointed1' = checkpointed1,
-    checkpointed2' = checkpointed2,
-    savedInput1' = savedInput1,
-    savedInput2' = savedInput2,
     stored1v1' = stored1v1,
     stored1v2' = stored1v2,
     stored2v1' = stored2v1,
@@ -197,13 +176,10 @@ module incremental_cache {
   action buildTemporary = all {
     not(crashed),
     result1 != "None" and result2 != "None",
+    promoted1' = promoted1,
+    promoted2' = promoted2,
+    awaitingFinish' = awaitingFinish,
     inputVersion' = inputVersion,
-    checkpoint1' = checkpoint1,
-    checkpoint2' = checkpoint2,
-    checkpointed1' = checkpointed1,
-    checkpointed2' = checkpointed2,
-    savedInput1' = savedInput1,
-    savedInput2' = savedInput2,
     stored1v1' = stored1v1,
     stored1v2' = stored1v2,
     stored2v1' = stored2v1,
@@ -226,13 +202,10 @@ module incremental_cache {
     temporary1 != "None" and temporary2 != "None" and
       temporary1 == expectedFor(inputVersion, "k1") and
       temporary2 == expectedFor(inputVersion, "k2"),
+    promoted1' = promoted1,
+    promoted2' = promoted2,
+    awaitingFinish' = true,
     inputVersion' = inputVersion,
-    checkpoint1' = checkpoint1,
-    checkpoint2' = checkpoint2,
-    checkpointed1' = checkpointed1,
-    checkpointed2' = checkpointed2,
-    savedInput1' = savedInput1,
-    savedInput2' = savedInput2,
     stored1v1' = stored1v1,
     stored1v2' = stored1v2,
     stored2v1' = stored2v1,
@@ -246,6 +219,29 @@ module incremental_cache {
     snapshot1' = temporary1,
     snapshot2' = temporary2,
     snapshotInput' = inputVersion,
+    crashed' = crashed,
+    resumed' = resumed,
+  }
+
+  action finish = all {
+    awaitingFinish,
+    promoted1' = false,
+    promoted2' = false,
+    awaitingFinish' = false,
+    inputVersion' = inputVersion,
+    stored1v1' = if (promoted1 and inputVersion == "v1") "None" else stored1v1,
+    stored1v2' = if (promoted1 and inputVersion == "v2") "None" else stored1v2,
+    stored2v1' = if (promoted2 and inputVersion == "v1") "None" else stored2v1,
+    stored2v2' = if (promoted2 and inputVersion == "v2") "None" else stored2v2,
+    result1' = result1,
+    result2' = result2,
+    reused1' = reused1,
+    reused2' = reused2,
+    temporary1' = temporary1,
+    temporary2' = temporary2,
+    snapshot1' = snapshot1,
+    snapshot2' = snapshot2,
+    snapshotInput' = snapshotInput,
     crashed' = crashed,
     resumed' = resumed,
   }
@@ -267,13 +263,14 @@ module incremental_cache {
     resume,
     buildTemporary,
     publish,
+    finish,
   }
 
   val noStaleVerdictReuse =
-    (reused1 implies
-      (if (inputVersion == "v1") stored1v1 != "None" else stored1v2 != "None")) and
-      (reused2 implies
-        (if (inputVersion == "v1") stored2v1 != "None" else stored2v2 != "None"))
+    ((reused1 and promoted1) implies
+      (result1 == (if (inputVersion == "v1") stored1v1 else stored1v2))) and
+    ((reused2 and promoted2) implies
+      (result2 == (if (inputVersion == "v1") stored2v1 else stored2v2)))
   val crashResumeEquivalence =
     (result1 == "None" or result1 == expectedFor(inputVersion, "k1")) and
       (result2 == "None" or result2 == expectedFor(inputVersion, "k2"))

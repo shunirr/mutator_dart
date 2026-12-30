@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:mutator_dart/src/cli/run.dart';
 import 'package:mutator_dart/src/core/types.dart';
 import 'package:mutator_dart/src/policy/config.dart' show TypecheckMode;
+import 'package:mutator_dart/src/runner/process_guard.dart'
+    show descendants, killAll;
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -39,6 +41,44 @@ void main() {
   });
 
   group('CLI subprocess integration', () {
+    test(
+      'watch child resolves relative root and config from caller cwd',
+      () async {
+        final parent = Directory.systemTemp.createTempSync(
+          'mutator_watch_cwd_',
+        );
+        addTearDown(() => parent.deleteSync(recursive: true));
+        await copyDir(smallTemplate, p.join(parent.path, 'child'));
+        File(p.join(parent.path, 'settings.yaml'))
+            .writeAsStringSync('runner: dart-kernel\n');
+        final process = await Process.start(dartExe(), [
+          cliScript(),
+          '--root',
+          'child',
+          '--config-file',
+          'settings.yaml',
+          '--watch',
+          '--reporter',
+          'agent',
+          '--no-typecheck',
+        ], workingDirectory: parent.path);
+        addTearDown(() async {
+          final children = descendants(process.pid);
+          process.kill(ProcessSignal.sigkill);
+          killAll(children);
+          await process.exitCode;
+        });
+        process.stdout.drain<void>().ignore();
+        final runner = await process.stderr
+            .transform(utf8.decoder)
+            .transform(const LineSplitter())
+            .firstWhere((line) => line.startsWith('runner:'))
+            .timeout(const Duration(minutes: 2));
+        expect(runner, contains('dart-kernel'));
+      },
+      timeout: const Timeout(Duration(minutes: 3)),
+    );
+
     test('exit codes 0, 1, 2 and 4', () async {
       final root = await copyTemplate(smallTemplate);
       final mutants = await listMutants(
@@ -50,7 +90,13 @@ void main() {
             m.original == '+' &&
             m.replacement == '-',
       );
+      // Explicit dart-test must override Flutter auto-detection.
+      final pubspec = File(p.join(root, 'pubspec.yaml'));
+      final original = pubspec.readAsStringSync();
+      pubspec.writeAsStringSync('$original\nflutter: {}\n');
       final ok = await runCli(<String>[
+        '--runner',
+        'dart-test',
         '--root',
         root,
         '--only',
@@ -59,6 +105,7 @@ void main() {
         '--reporter',
         'text',
       ]);
+      pubspec.writeAsStringSync(original);
       expect(ok.exitCode, 0, reason: '${ok.stdout}\n${ok.stderr}');
       expect(ok.stdout as String, contains('score (selected): 100.0%'));
 

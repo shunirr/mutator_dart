@@ -9,4 +9,4 @@ int survivedArithmetic(int a, int b) {
   return unused >= 0 ? a : a;
 }
 
-int weakNotInfected(int x) => x > 0 ? x : 0;
+int weakNotInfected(int x) => 5 > 0 ? x : 0;

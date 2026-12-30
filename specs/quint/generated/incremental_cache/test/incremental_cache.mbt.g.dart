@@ -3,7 +3,7 @@
 // quintVersion: 0.35.1
 // irVersion: 0.2
 // generatorVersion: 0.1.0
-// fingerprint: 3b7a06aeae7e91ab97421a80409aa5a94055e08198d7dd4c019b77c7f726a766
+// fingerprint: 90436652f0136dff884e5f7053464200137a101e9a9e1f8eba5251275f730af9
 import '../lib/incremental_cache.g.dart';
 
 import 'package:qntgen_mbt/qntgen_mbt.dart' as qnt_mbt;
@@ -16,13 +16,10 @@ final class IncrementalCacheReplayDriver
   String get modelName => 'incremental_cache';
   @override
   Set<String> get stateKeys => const {
+    'promoted1',
+    'promoted2',
+    'awaitingFinish',
     'inputVersion',
-    'checkpoint1',
-    'checkpoint2',
-    'checkpointed1',
-    'checkpointed2',
-    'savedInput1',
-    'savedInput2',
     'stored1v1',
     'stored1v2',
     'stored2v1',
@@ -85,6 +82,8 @@ final class IncrementalCacheReplayDriver
         return const BuildTemporary();
       case 'publish':
         return const Publish();
+      case 'finish':
+        return const Finish();
       default:
         throw qnt_mbt.MbtProtocolException('Unknown action: ${action.name}');
     }
@@ -105,13 +104,10 @@ final class IncrementalCacheReplayDriver
 
   @override
   Map<String, qnt_mbt.ItfValue> snapshot(IncrementalCacheState actual) => {
+    'promoted1': qnt_mbt.ItfBool(actual.promoted1),
+    'promoted2': qnt_mbt.ItfBool(actual.promoted2),
+    'awaitingFinish': qnt_mbt.ItfBool(actual.awaitingFinish),
     'inputVersion': qnt_mbt.ItfString(actual.inputVersion),
-    'checkpoint1': qnt_mbt.ItfString(actual.checkpoint1),
-    'checkpoint2': qnt_mbt.ItfString(actual.checkpoint2),
-    'checkpointed1': qnt_mbt.ItfBool(actual.checkpointed1),
-    'checkpointed2': qnt_mbt.ItfBool(actual.checkpointed2),
-    'savedInput1': qnt_mbt.ItfString(actual.savedInput1),
-    'savedInput2': qnt_mbt.ItfString(actual.savedInput2),
     'stored1v1': qnt_mbt.ItfString(actual.stored1v1),
     'stored1v2': qnt_mbt.ItfString(actual.stored1v2),
     'stored2v1': qnt_mbt.ItfString(actual.stored2v1),
