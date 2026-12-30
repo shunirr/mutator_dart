@@ -587,7 +587,7 @@ final RegExp _runtimeHeaderStartPattern = RegExp(
 );
 final RegExp _keysLinePattern = RegExp(r"'keys': (\[.*?\])");
 final RegExp _runtimeHeaderEndPattern = RegExp(
-  r'Object\? __mW\(Object\? original, List<Object\?> pairs\) \{[\s\S]*?\n\}',
+  r'T __mW<T>\(T original, List<Object\?>\? pairs\) \{[\s\S]*?\n\}',
 );
 
 /// Bridges an `instrument()`-produced Dart file so its `__mA`/`__mC`/`__mH`/
@@ -624,7 +624,7 @@ String? get __mA => __mutator_rt.mutatorActive;
 bool get __mC => __mutator_rt.mutatorCollect;
 bool __mH() => __mutator_rt.mutatorHit();
 Object? __mCov(List<int> ids) => $modName.cov(ids);
-Object? __mW(Object? original, List<Object?> pairs) => $modName.weak(original, pairs);'''
+T __mW<T>(T original, List<Object?>? pairs) { if (pairs != null) $modName.weak(original, pairs); return original; }'''
       : '''
 final $modName = __mutator_rt.registerModule(const <String>$keysJson);''';
 
@@ -641,7 +641,7 @@ final $modName = __mutator_rt.registerModule(const <String>$keysJson);''';
       'final $modName = __mutator_rt.registerModule(const <String>$keysJson);',
       'final $modName = __mutator_rt.registerModule(const <String>$keysJson);\n'
           'Object? __mCov$suffix(List<int> ids) => $modName.cov(ids);\n'
-          'Object? __mW$suffix(Object? original, List<Object?> pairs) => $modName.weak(original, pairs);',
+          'T __mW$suffix<T>(T original, List<Object?>? pairs) { if (pairs != null) $modName.weak(original, pairs); return original; }',
     );
   }
 

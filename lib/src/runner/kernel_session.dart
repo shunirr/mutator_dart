@@ -174,12 +174,12 @@ String prepareKernelSource(String code) {
       )
       .replaceFirst(
         RegExp(
-          r'Object\? __mW\(Object\? original, List<Object\?> pairs\) \{[\s\S]*?\n\}',
+          r'T __mW<T>\(T original, List<Object\?>\? pairs\) \{[\s\S]*?\n\}',
         ),
-        'Object? __mW(Object? original, List<Object?> pairs) {\n'
-        '  if (!__mC) return null;\n'
+        'T __mW<T>(T original, List<Object?>? pairs) {\n'
+        '  if (pairs == null) return original;\n'
         '  __mr.weakKeys(__mS[\'keys\'] as List<Object?>, original, pairs);\n'
-        '  return null;\n'
+        '  return original;\n'
         '}',
       );
   if (!tail.contains('__mr.hit()') ||
