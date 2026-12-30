@@ -26,7 +26,8 @@ import '../core/plan.dart' show plan, toResult;
 import '../core/runner_contract.dart';
 import '../core/sample.dart' show estimatedCost, orderByCost, selectPerLine;
 import '../core/types.dart';
-import '../exec/checkpoint.dart' show CheckpointStore, openCheckpoint;
+import '../exec/checkpoint.dart'
+    show CheckpointStore, checkpointInputs, openCheckpoint;
 import '../exec/estimate.dart'
     show RunEstimate, estimateWork, formatDuration, remainingMs;
 import '../exec/shard_scheduler.dart' show ShardedJob, runSharded, splitByFile;
@@ -478,7 +479,7 @@ Future<Session> _createSession(
         root: root,
         sourceFiles: setup.files,
         instrumentOptions: setup.instrumentOptions,
-        // TODO(integrate-bc): Pass isFlutter: setup.runner == RunnerKind.flutterTest.
+        isFlutter: setup.runner == RunnerKind.flutterTest,
         maxWorkers: budget,
         maxHeapMb: options.maxHeapMb,
         earlyExit: !options.killMatrix,
@@ -1835,8 +1836,8 @@ Future<Report> runMutation(RunOptions options) async {
     final weakFlag = options.weakMutation ?? true;
     final jobCountBeforeCheckpoint = jobs.length;
     if (jobs.isNotEmpty) {
-      final inputs = hash(
-        jsonEncode(<Object?>[
+      final inputs = checkpointInputs(
+        <Object?>[
           SNAPSHOT_VERSION,
           root,
           envHash,
@@ -1846,8 +1847,10 @@ Future<Report> runMutation(RunOptions options) async {
           options.timeoutFactor,
           _sortedEntries(sourceHashes),
           _sortedEntries(finalTestFiles),
-          if (session is ExternalAdapterSession) session.fingerprint,
-        ]),
+        ],
+        externalStamp: session is ExternalAdapterSession
+            ? session.fingerprint
+            : null,
       );
       checkpoint = openCheckpoint(
         '$snapshotPath.resume.sqlite',

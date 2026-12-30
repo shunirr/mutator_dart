@@ -90,7 +90,13 @@ void main() {
             m.original == '+' &&
             m.replacement == '-',
       );
+      // Explicit dart-test must override Flutter auto-detection.
+      final pubspec = File(p.join(root, 'pubspec.yaml'));
+      final original = pubspec.readAsStringSync();
+      pubspec.writeAsStringSync('$original\nflutter: {}\n');
       final ok = await runCli(<String>[
+        '--runner',
+        'dart-test',
         '--root',
         root,
         '--only',
@@ -99,6 +105,7 @@ void main() {
         '--reporter',
         'text',
       ]);
+      pubspec.writeAsStringSync(original);
       expect(ok.exitCode, 0, reason: '${ok.stdout}\n${ok.stderr}');
       expect(ok.stdout as String, contains('score (selected): 100.0%'));
 
